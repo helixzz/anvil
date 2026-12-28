@@ -1,26 +1,99 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import dayjs from "dayjs";
+import { Check, ChevronDown, ChevronRight, Copy, Download } from "lucide-react";
 
 import { api, getToken, type RunDiagnostics } from "@/api";
 import { humanBps, humanBytes, humanIops, humanNs } from "@/lib/format";
-import { useChartPalette } from "@/lib/chartTheme";
 import { useRunStream } from "@/hooks/useRunStream";
-import { ConfirmDialog, PromptDialog } from "@/components/ui";
-import {
-  BW_FORMATTER,
-  IOPS_FORMATTER,
-  LAT_FORMATTER,
-  TEMP_FORMATTER,
-  TimeseriesChart,
-} from "@/components/TimeseriesChart";
+import { ConfirmDialog, PromptDialog, StatusDot } from "@/components/ui";
+import { RunTelemetryChart } from "@/components/RunTelemetryChart";
 import { SweepChart } from "@/components/SweepChart";
 import { LatencyHistogramChart } from "@/components/LatencyHistogramChart";
 import { SniaAnalysisCard } from "@/components/SniaAnalysisCard";
 import { PcieLinkCard, type PcieLinkData } from "@/components/PcieLinkCard";
 import { ShareButton } from "@/components/ShareButton";
+
+function fmtElapsed(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  const totalS = Math.floor(ms / 1000);
+  const h = Math.floor(totalS / 3600);
+  const m = Math.floor((totalS % 3600) / 60);
+  const s = totalS % 60;
+  if (h > 0) return `${h}h ${m}m ${s}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+function ExportMenu({ runId }: { runId: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const token = encodeURIComponent(getToken() ?? "");
+  const encodedId = encodeURIComponent(runId);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="dropdown-anchor">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu">
+        <Download size={14} strokeWidth={1.75} />
+        <span>{t("runHeader.export")}</span>
+        <ChevronDown size={13} strokeWidth={1.75} />
+      </button>
+      {open && (
+        <div className="dropdown-menu" role="menu">
+          <a
+            className="dropdown-item"
+            href={`/api/runs/${encodedId}/export.html?token=${token}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+          >
+            <span>{t("runs.exportHtml")}</span>
+            <span className="dropdown-item-desc">{t("runHeader.exportHtmlDesc")}</span>
+          </a>
+          <a
+            className="dropdown-item"
+            href={`/api/runs/${encodedId}/export.json?token=${token}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+          >
+            <span>{t("runs.exportJson")}</span>
+            <span className="dropdown-item-desc">{t("runHeader.exportJsonDesc")}</span>
+          </a>
+          <a
+            className="dropdown-item"
+            href={`/api/runs/${encodedId}/export.csv?token=${token}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+          >
+            <span>{t("runs.exportCsv")}</span>
+            <span className="dropdown-item-desc">{t("runHeader.exportCsvDesc")}</span>
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -291,8 +364,8 @@ function DiagnosticsCard({
 }
 
 export default function RunDetail() {
-  const palette = useChartPalette();
   const { t } = useTranslation();
+  const [copiedId, setCopiedId] = useState(false);
   const navigate = useNavigate();
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
@@ -404,21 +477,70 @@ export default function RunDetail() {
   }, [phases, histogramPhaseId]);
 
   const latestSample = useMemo(() => {
-    const readIops = [...metrics].reverse().find((m) => m.metric_name === "read_iops");
-    const writeIops = [...metrics].reverse().find((m) => m.metric_name === "write_iops");
-    const readBw = [...metrics].reverse().find((m) => m.metric_name === "read_bw_bytes");
-    const writeBw = [...metrics].reverse().find((m) => m.metric_name === "write_bw_bytes");
-    const readClat = [...metrics].reverse().find((m) => m.metric_name === "read_clat_mean_ns");
-    const temp = [...metrics].reverse().find((m) => m.metric_name === "temperature_c");
+    const rev = [...metrics].reverse();
+    const readIops = rev.find((m) => m.metric_name === "read_iops");
+    const writeIops = rev.find((m) => m.metric_name === "write_iops");
+    const readBw = rev.find((m) => m.metric_name === "read_bw_bytes");
+    const writeBw = rev.find((m) => m.metric_name === "write_bw_bytes");
+    const readClat = rev.find((m) => m.metric_name === "read_clat_mean_ns");
+    const writeClat = rev.find((m) => m.metric_name === "write_clat_mean_ns");
+    const temp = rev.find((m) => m.metric_name === "temperature_c");
+    const lastPhase = phases.length > 0 ? phases[phases.length - 1] : null;
+    const latestActivePhase = phases.find((p) => p.started_at && !p.finished_at) ?? lastPhase;
+    const rLat = readClat?.value ?? 0;
+    const wLat = writeClat?.value ?? 0;
+    const latVal = rLat > 0 ? rLat : wLat > 0 ? wLat : null;
+    const latDir: "read" | "write" | null = rLat > 0 ? "read" : wLat > 0 ? "write" : null;
     return {
-      read_iops: readIops?.value,
-      write_iops: writeIops?.value,
-      read_bw_bytes: readBw?.value,
-      write_bw_bytes: writeBw?.value,
-      read_clat_mean_ns: readClat?.value,
-      temperature_c: temp?.value,
+      read_iops: readIops && readIops.value > 0 ? readIops.value : null,
+      write_iops: writeIops && writeIops.value > 0 ? writeIops.value : null,
+      read_bw_bytes: readBw && readBw.value > 0 ? readBw.value : null,
+      write_bw_bytes: writeBw && writeBw.value > 0 ? writeBw.value : null,
+      mean_lat_ns: latVal,
+      mean_lat_dir: latDir,
+      temperature_c: temp?.value ?? null,
+      phase_name: latestActivePhase?.phase_name ?? null,
     };
-  }, [metrics]);
+  }, [metrics, phases]);
+
+  const summaryKpis = useMemo(() => {
+    const completed = phases.filter((p) => p.status !== "skipped");
+    let peakReadIops: { val: number; phase: string } | null = null;
+    let peakWriteIops: { val: number; phase: string } | null = null;
+    let peakReadBw: { val: number; phase: string } | null = null;
+    let peakWriteBw: { val: number; phase: string } | null = null;
+    let bestLat: { val: number; phase: string; dir: "read" | "write" } | null = null;
+
+    for (const p of completed) {
+      if (p.read_iops != null && p.read_iops > 0 && (!peakReadIops || p.read_iops > peakReadIops.val)) {
+        peakReadIops = { val: p.read_iops, phase: p.phase_name };
+      }
+      if (p.write_iops != null && p.write_iops > 0 && (!peakWriteIops || p.write_iops > peakWriteIops.val)) {
+        peakWriteIops = { val: p.write_iops, phase: p.phase_name };
+      }
+      if (p.read_bw_bytes != null && p.read_bw_bytes > 0 && (!peakReadBw || p.read_bw_bytes > peakReadBw.val)) {
+        peakReadBw = { val: p.read_bw_bytes, phase: p.phase_name };
+      }
+      if (p.write_bw_bytes != null && p.write_bw_bytes > 0 && (!peakWriteBw || p.write_bw_bytes > peakWriteBw.val)) {
+        peakWriteBw = { val: p.write_bw_bytes, phase: p.phase_name };
+      }
+      if (p.read_clat_mean_ns != null && p.read_clat_mean_ns > 0 && (!bestLat || p.read_clat_mean_ns < bestLat.val)) {
+        bestLat = { val: p.read_clat_mean_ns, phase: p.phase_name, dir: "read" };
+      }
+      if (p.write_clat_mean_ns != null && p.write_clat_mean_ns > 0 && (!bestLat || p.write_clat_mean_ns < bestLat.val)) {
+        bestLat = { val: p.write_clat_mean_ns, phase: p.phase_name, dir: "write" };
+      }
+    }
+
+    const temps = metrics
+      .filter((m) => m.metric_name === "temperature_c" && Number.isFinite(m.value))
+      .sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
+    const peakTemp = temps.length > 0 ? Math.max(...temps.map((m) => m.value)) : null;
+    const startTemp = temps.length > 0 ? temps[0].value : null;
+    const endTemp = temps.length > 0 ? temps[temps.length - 1].value : null;
+
+    return { peakReadIops, peakWriteIops, peakReadBw, peakWriteBw, bestLat, peakTemp, startTemp, endTemp };
+  }, [phases, metrics]);
 
   const { bsSweepPhases, qdSweepPhases } = useMemo(() => {
     const bsGroupKey = (p: { pattern: string; iodepth: number; numjobs: number }) =>
@@ -451,48 +573,83 @@ export default function RunDetail() {
     Boolean(run.error_message) ||
     (run.diagnostics?.skipped_phase_count ?? 0) > 0;
 
+  const queueWaitMs =
+    run.started_at && run.queued_at
+      ? new Date(run.started_at).getTime() - new Date(run.queued_at).getTime()
+      : null;
+  const runDurationMs = run.started_at
+    ? (run.finished_at ? new Date(run.finished_at).getTime() : Date.now()) -
+      new Date(run.started_at).getTime()
+    : null;
+
+  async function copyRunId() {
+    if (!run) return;
+    try {
+      await navigator.clipboard.writeText(run.id);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 1500);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  }
+
   return (
-    <div className="col" style={{ gap: 20 }}>
-      <div className="topbar">
-        <div>
-          <h2 style={{ marginBottom: 4 }}>
-            {run.profile_name} ·{" "}
-            <span className="mono" style={{ fontSize: 14 }}>{run.id}</span>
-          </h2>
-          <div className="dim">
-            {run.device_path_at_run} ·{" "}
-            <span
-              className={`badge badge-${
-                run.status === "complete"
-                  ? "ok"
-                  : run.status === "failed"
-                    ? "err"
-                    : run.status === "running"
-                      ? "running"
-                      : "queued"
-              }`}
-            >
-              {t(`status_labels.${run.status}` as const, run.status)}
-            </span>
-            {connected ? (
-              <span className="badge badge-ok" style={{ marginLeft: 8 }}>WS</span>
-            ) : (
-              <span className="badge badge-queued" style={{ marginLeft: 8 }}>WS idle</span>
-            )}
-            {hostName && (
-              <span className="dim" style={{ fontSize: 12, marginLeft: 8 }}>
-                {t("runs.host")}: <span className="mono">{hostName}</span>
-                {hostFacts.length > 0 && <span> · {hostFacts.join(" · ")}</span>}
-              </span>
-            )}
-          </div>
+    <div className="col" style={{ gap: 18 }}>
+      <div className="col" style={{ gap: 12 }}>
+        <div className="page-breadcrumb">
+          <Link to="/" style={{ color: "var(--fg-dim)" }}>{t("app.name")}</Link>
+          <span>/</span>
+          <Link to="/runs" style={{ color: "var(--fg-dim)" }}>{t("nav.runs")}</Link>
+          <span>/</span>
+          <span className="muted mono">{run.id.length > 14 ? `${run.id.slice(0, 14)}…` : run.id}</span>
         </div>
-        <div className="dim" style={{ textAlign: "right" }}>
-          <div>{t("runs.queuedAt")}: <span className="mono">{dayjs(run.queued_at).format("MM-DD HH:mm:ss")}</span></div>
-          {run.started_at && <div>{t("runs.startedAt")}: <span className="mono">{dayjs(run.started_at).format("MM-DD HH:mm:ss")}</span></div>}
-          {run.finished_at && <div>{t("runs.finishedAt")}: <span className="mono">{dayjs(run.finished_at).format("MM-DD HH:mm:ss")}</span></div>}
-          {!terminal && (
-            <div style={{ marginTop: 8 }}>
+
+        <div className="run-header-top">
+          <div style={{ minWidth: 0 }}>
+            <div className="run-title-row">
+              <h2>{run.profile_name}</h2>
+              <span
+                className={`badge badge-${
+                  run.status === "complete"
+                    ? "ok"
+                    : run.status === "failed" || run.status === "aborted"
+                      ? "err"
+                      : run.status === "running" || run.status === "preflight"
+                        ? "running"
+                        : "queued"
+                }`}
+              >
+                {t(`status_labels.${run.status}` as const, run.status)}
+              </span>
+              {!terminal && connected && (
+                <span className="badge badge-ok" style={{ gap: 5 }}>
+                  <StatusDot tone="ok" pulse />
+                  <span>WS</span>
+                </span>
+              )}
+            </div>
+            <div className="run-meta-line">
+              <button
+                type="button"
+                className="run-id-chip"
+                onClick={() => void copyRunId()}
+                title={t("runHeader.copyId")}
+              >
+                <span>{copiedId ? t("runHeader.copied") : run.id}</span>
+                {copiedId ? <Check size={11} strokeWidth={2} className="tone-ok" /> : <Copy size={11} strokeWidth={1.75} />}
+              </button>
+              {run.device_path_at_run && <span className="mono">{run.device_path_at_run}</span>}
+              {hostName && (
+                <span>
+                  · {t("runs.host")}: <span className="mono">{hostName}</span>
+                  {hostFacts.length > 0 && <span> · {hostFacts.join(" · ")}</span>}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="run-header-actions">
+            {!terminal && (
               <button
                 type="button"
                 className="btn-danger"
@@ -501,36 +658,37 @@ export default function RunDetail() {
               >
                 {abortMut.isPending ? t("common.loading") : t("runs.abortBtn")}
               </button>
-            </div>
-          )}
-          <div style={{ marginTop: 8, display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            <a
-              className="btn"
-              href={`/api/runs/${encodeURIComponent(run.id)}/export.html?token=${encodeURIComponent(getToken() ?? "")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t("runs.exportHtml")}
-            </a>
-            <a
-              className="btn"
-              href={`/api/runs/${encodeURIComponent(run.id)}/export.json?token=${encodeURIComponent(getToken() ?? "")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t("runs.exportJson")}
-            </a>
-            <a
-              className="btn"
-              href={`/api/runs/${encodeURIComponent(run.id)}/export.csv?token=${encodeURIComponent(getToken() ?? "")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t("runs.exportCsv")}
-            </a>
+            )}
+            <ExportMenu runId={run.id} />
             <ShareButton runId={run.id} />
           </div>
         </div>
+
+        <dl className="run-timeline">
+          <div className="run-timeline-item">
+            <dt>{t("runs.queuedAt")}</dt>
+            <dd>{dayjs(run.queued_at).format("MM-DD HH:mm:ss")}</dd>
+          </div>
+          <div className="run-timeline-item">
+            <dt>{t("runs.startedAt")}</dt>
+            <dd>{run.started_at ? dayjs(run.started_at).format("MM-DD HH:mm:ss") : "—"}</dd>
+          </div>
+          <div className="run-timeline-item">
+            <dt>{t("runs.finishedAt")}</dt>
+            <dd>{run.finished_at ? dayjs(run.finished_at).format("MM-DD HH:mm:ss") : "—"}</dd>
+          </div>
+          <div className="run-timeline-item">
+            <dt>{terminal ? t("runHeader.duration") : t("runHeader.elapsed")}</dt>
+            <dd>
+              <span>{runDurationMs != null ? fmtElapsed(runDurationMs) : "—"}</span>
+              {queueWaitMs != null && queueWaitMs >= 60_000 && (
+                <span className="dim" style={{ fontSize: 11, marginLeft: 8, fontFamily: "var(--font-sans)" }}>
+                  ({t("runHeader.queueWait", { duration: fmtElapsed(queueWaitMs) })})
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
       </div>
 
       {showDiagnostics && (
@@ -546,104 +704,122 @@ export default function RunDetail() {
         />
       )}
 
-      <div className="row">
-        <div className="card stretch">
-          <h3>{t("runs.readIops")}</h3>
-          <div className="mono" style={{ fontSize: 20 }}>{humanIops(latestSample.read_iops)}</div>
+      {/* State-aware KPI row — never shows misleading trailing-second zeros on finished runs */}
+      <div className="col" style={{ gap: 8 }}>
+        <div className="row" style={{ alignItems: "center", gap: 8, fontSize: 12 }}>
+          {!terminal ? (
+            <>
+              <StatusDot tone="info" pulse />
+              <span className="muted">
+                {latestSample.phase_name
+                  ? t("runHeader.livePhaseBanner", { phase: latestSample.phase_name })
+                  : t("runHeader.liveBannerGeneric")}
+              </span>
+            </>
+          ) : (
+            <span className="dim">{t("runHeader.summaryHint")}</span>
+          )}
         </div>
-        <div className="card stretch">
-          <h3>{t("runs.writeIops")}</h3>
-          <div className="mono" style={{ fontSize: 20 }}>{humanIops(latestSample.write_iops)}</div>
-        </div>
-        <div className="card stretch">
-          <h3>{t("runs.readBw")}</h3>
-          <div className="mono" style={{ fontSize: 20 }}>{humanBps(latestSample.read_bw_bytes)}</div>
-        </div>
-        <div className="card stretch">
-          <h3>{t("runs.writeBw")}</h3>
-          <div className="mono" style={{ fontSize: 20 }}>{humanBps(latestSample.write_bw_bytes)}</div>
-        </div>
-        <div className="card stretch">
-          <h3>{t("runs.meanLat")}</h3>
-          <div className="mono" style={{ fontSize: 20 }}>
-            {humanNs(latestSample.read_clat_mean_ns)}
-          </div>
-        </div>
-        <div className="card stretch">
-          <h3>{t("runs.temperature")}</h3>
-          <div className="mono" style={{ fontSize: 20 }}>
-            {latestSample.temperature_c != null
-              ? `${latestSample.temperature_c.toFixed(1)} °C`
-              : "—"}
-          </div>
+
+        <div className="kpi-6">
+          {terminal ? (
+            <>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runHeader.peakReadIops")}</span>
+                <div className="stat-tile-value mono">{summaryKpis.peakReadIops ? humanIops(summaryKpis.peakReadIops.val) : "—"}</div>
+                <span className="kpi-source" title={summaryKpis.peakReadIops?.phase}>
+                  {summaryKpis.peakReadIops ? summaryKpis.peakReadIops.phase : t("runHeader.noReadPhase")}
+                </span>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runHeader.peakWriteIops")}</span>
+                <div className="stat-tile-value mono">{summaryKpis.peakWriteIops ? humanIops(summaryKpis.peakWriteIops.val) : "—"}</div>
+                <span className="kpi-source" title={summaryKpis.peakWriteIops?.phase}>
+                  {summaryKpis.peakWriteIops ? summaryKpis.peakWriteIops.phase : t("runHeader.noWritePhase")}
+                </span>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runHeader.peakReadBw")}</span>
+                <div className="stat-tile-value mono">{summaryKpis.peakReadBw ? humanBps(summaryKpis.peakReadBw.val) : "—"}</div>
+                <span className="kpi-source" title={summaryKpis.peakReadBw?.phase}>
+                  {summaryKpis.peakReadBw ? summaryKpis.peakReadBw.phase : t("runHeader.noReadPhase")}
+                </span>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runHeader.peakWriteBw")}</span>
+                <div className="stat-tile-value mono">{summaryKpis.peakWriteBw ? humanBps(summaryKpis.peakWriteBw.val) : "—"}</div>
+                <span className="kpi-source" title={summaryKpis.peakWriteBw?.phase}>
+                  {summaryKpis.peakWriteBw ? summaryKpis.peakWriteBw.phase : t("runHeader.noWritePhase")}
+                </span>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runHeader.bestMeanLat")}</span>
+                <div className="stat-tile-value mono">{summaryKpis.bestLat ? humanNs(summaryKpis.bestLat.val) : "—"}</div>
+                <span className="kpi-source" title={summaryKpis.bestLat?.phase}>
+                  {summaryKpis.bestLat
+                    ? `${summaryKpis.bestLat.dir === "read" ? t("runHeader.readTag") : t("runHeader.writeTag")} · ${summaryKpis.bestLat.phase}`
+                    : t("runHeader.noSamples")}
+                </span>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runHeader.peakTemp")}</span>
+                <div className="stat-tile-value mono">
+                  {summaryKpis.peakTemp != null ? `${summaryKpis.peakTemp.toFixed(1)} °C` : "—"}
+                </div>
+                <span className="kpi-source">
+                  {summaryKpis.startTemp != null && summaryKpis.endTemp != null
+                    ? t("runHeader.tempRange", {
+                        start: `${summaryKpis.startTemp.toFixed(1)}°`,
+                        end: `${summaryKpis.endTemp.toFixed(1)}°`,
+                      })
+                    : t("runHeader.tempPeakOnly")}
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runs.readIops")}</span>
+                <div className="stat-tile-value mono">{latestSample.read_iops != null ? humanIops(latestSample.read_iops) : "—"}</div>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runs.writeIops")}</span>
+                <div className="stat-tile-value mono">{latestSample.write_iops != null ? humanIops(latestSample.write_iops) : "—"}</div>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runs.readBw")}</span>
+                <div className="stat-tile-value mono">{latestSample.read_bw_bytes != null ? humanBps(latestSample.read_bw_bytes) : "—"}</div>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runs.writeBw")}</span>
+                <div className="stat-tile-value mono">{latestSample.write_bw_bytes != null ? humanBps(latestSample.write_bw_bytes) : "—"}</div>
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runs.meanLat")}</span>
+                <div className="stat-tile-value mono">{latestSample.mean_lat_ns != null ? humanNs(latestSample.mean_lat_ns) : "—"}</div>
+                {latestSample.mean_lat_dir && (
+                  <span className="kpi-source">
+                    {latestSample.mean_lat_dir === "read" ? t("runHeader.readTag") : t("runHeader.writeTag")}
+                  </span>
+                )}
+              </div>
+              <div className="card stat-tile">
+                <span className="stat-tile-label">{t("runs.temperature")}</span>
+                <div className="stat-tile-value mono">
+                  {latestSample.temperature_c != null ? `${latestSample.temperature_c.toFixed(1)} °C` : "—"}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      <div className="card">
-        <TimeseriesChart
-          title={t("runs.liveIops")}
-          metrics={metrics}
-          phases={phases}
-          yAxisName="IOPS"
-          yAxisFormatter={IOPS_FORMATTER}
-          tooltipFormatter={IOPS_FORMATTER}
-          series={[
-            { key: "read_iops", name: t("runs.readIops"), color: palette.read, valueFormat: IOPS_FORMATTER },
-            { key: "write_iops", name: t("runs.writeIops"), color: palette.write, valueFormat: IOPS_FORMATTER },
-          ]}
-        />
-      </div>
-
-      <div className="card">
-        <TimeseriesChart
-          title={t("runs.bandwidthOverTime")}
-          metrics={metrics}
-          phases={phases}
-          yAxisName="B/s"
-          yAxisFormatter={BW_FORMATTER}
-          tooltipFormatter={BW_FORMATTER}
-          series={[
-            { key: "read_bw_bytes", name: t("runs.readBw"), color: palette.read, valueFormat: BW_FORMATTER },
-            { key: "write_bw_bytes", name: t("runs.writeBw"), color: palette.write, valueFormat: BW_FORMATTER },
-          ]}
-        />
-      </div>
-
-      <div className="card">
-        <TimeseriesChart
-          title={t("runs.latencyOverTime")}
-          metrics={metrics}
-          phases={phases}
-          yAxisName="Latency"
-          yAxisFormatter={LAT_FORMATTER}
-          tooltipFormatter={LAT_FORMATTER}
-          series={[
-            { key: "read_clat_mean_ns", name: `${t("runs.readIops")} — ${t("runs.meanLat")}`, color: palette.read, valueFormat: LAT_FORMATTER },
-            { key: "write_clat_mean_ns", name: `${t("runs.writeIops")} — ${t("runs.meanLat")}`, color: palette.write, valueFormat: LAT_FORMATTER },
-          ]}
-        />
-      </div>
-
-      <div className="card">
-        <TimeseriesChart
-          title={t("runs.temperatureOverTime")}
-          metrics={metrics}
-          phases={phases}
-          thresholdLines={[
-            {
-              y: thermalThreshold,
-              label: t("runs.thermalAbortLine", { temp: thermalThreshold }),
-              color: palette.err,
-            },
-          ]}
-          yAxisName="°C"
-          yAxisFormatter={TEMP_FORMATTER}
-          tooltipFormatter={TEMP_FORMATTER}
-          series={[
-            { key: "temperature_c", name: t("runs.temperature"), color: palette.err, valueFormat: TEMP_FORMATTER },
-          ]}
-        />
-      </div>
+      {/* Synchronized stacked multi-grid + composite overlay chart */}
+      <RunTelemetryChart
+        metrics={metrics}
+        phases={phases}
+        thermalThreshold={thermalThreshold}
+      />
 
       {bsSweepPhases.length >= 3 && (
         <div className="card">
@@ -703,7 +879,7 @@ export default function RunDetail() {
           <div className="dim">{t("common.loading")}</div>
         ) : histogramQ.data && Object.keys(histogramQ.data.directions).length > 0 ? (
           <LatencyHistogramChart
-            title={`${histogramQ.data.phase_name} · ${histogramMode.toUpperCase()}`}
+            title={histogramQ.data.phase_name || undefined}
             directions={histogramQ.data.directions}
             mode={histogramMode}
           />
@@ -726,29 +902,33 @@ export default function RunDetail() {
 
       {run.profile_name.startsWith("snia_") && <SniaAnalysisCard runId={run.id} />}
 
-      <div className="card">
-        <h3>{t("runs.phases")}</h3>
+      <div className="card card-table">
+        <div className="card-table-head">
+          <h3 style={{ margin: 0 }}>{t("runs.phases")}</h3>
+          <span className="mono dim" style={{ fontSize: 11.5 }}>{phases.length}</span>
+        </div>
         {phases.length === 0 ? (
-          <div className="dim">{t("runs.noPhases")}</div>
+          <div className="dim" style={{ padding: "0 16px 16px" }}>{t("runs.noPhases")}</div>
         ) : (
-          <div className="table-scroll">
-          <table>
+          <div className="table-scroll" style={{ maxHeight: 620 }}>
+          <table className="phase-table">
             <thead>
               <tr>
+                <th style={{ width: 32 }} />
                 <th>#</th>
                 <th>{t("runs.phaseName")}</th>
                 <th>{t("runs.phaseStatus")}</th>
                 <th>{t("runs.phasePattern")}</th>
-                <th>BS</th>
-                <th>QD</th>
-                <th>{t("runs.phaseJobs")}</th>
-                <th>{t("runs.readIops")}</th>
-                <th>{t("runs.readBw")}</th>
-                <th>{t("runs.writeIops")}</th>
-                <th>{t("runs.writeBw")}</th>
-                <th>{t("runs.meanLat")}</th>
-                <th>{t("runs.p99Lat")}</th>
-                <th>{t("runs.p9999Lat")}</th>
+                <th className="num">BS</th>
+                <th className="num">QD</th>
+                <th className="num">{t("runs.phaseJobs")}</th>
+                <th className="num">{t("runs.readIops")}</th>
+                <th className="num">{t("runs.readBw")}</th>
+                <th className="num">{t("runs.writeIops")}</th>
+                <th className="num">{t("runs.writeBw")}</th>
+                <th className="num">{t("runs.meanLat")}</th>
+                <th className="num">{t("runs.p99Lat")}</th>
+                <th className="num">{t("runs.p9999Lat")}</th>
               </tr>
             </thead>
             <tbody>
@@ -766,39 +946,42 @@ export default function RunDetail() {
                           : undefined
                       }
                     >
-                      <td>{p.phase_order}</td>
-                      <td className="mono">
-                        {p.phase_name}
+                      <td style={{ paddingRight: 4 }}>
                         {hasDetails && (
                           <button
                             type="button"
+                            className="phase-row-toggle"
                             onClick={() => setExpandedPhaseId(isExpanded ? null : p.id)}
-                            style={{ marginLeft: 8, fontSize: 10, padding: "2px 6px" }}
+                            aria-expanded={isExpanded}
+                            aria-label={isExpanded ? t("runs.diagHideDetails") : t("runs.diagShowDetails")}
+                            title={isExpanded ? t("runs.diagHideDetails") : t("runs.diagShowDetails")}
                           >
-                            {isExpanded ? t("runs.diagHideDetails") : t("runs.diagShowDetails")}
+                            {isExpanded ? <ChevronDown size={14} strokeWidth={1.75} /> : <ChevronRight size={14} strokeWidth={1.75} />}
                           </button>
                         )}
                       </td>
+                      <td className="mono dim">{p.phase_order}</td>
+                      <td className="mono" style={{ fontWeight: 500 }}>{p.phase_name}</td>
                       <td>
                         <span className={`badge ${PHASE_BADGE_CLASS[pStatus] ?? "badge-queued"}`}>
                           {t(`runs.phaseStatuses.${pStatus}` as const, pStatus)}
                         </span>
                       </td>
-                      <td>{p.pattern}</td>
-                      <td>{p.block_size}</td>
-                      <td>{p.iodepth}</td>
-                      <td>{p.numjobs}</td>
-                      <td>{humanIops(p.read_iops)}</td>
-                      <td>{humanBps(p.read_bw_bytes)}</td>
-                      <td>{humanIops(p.write_iops)}</td>
-                      <td>{humanBps(p.write_bw_bytes)}</td>
-                      <td>{humanNs(p.read_clat_mean_ns ?? p.write_clat_mean_ns)}</td>
-                      <td>{humanNs(p.read_clat_p99_ns ?? p.write_clat_p99_ns)}</td>
-                      <td>{humanNs(p.read_clat_p9999_ns ?? p.write_clat_p9999_ns)}</td>
+                      <td className="muted">{p.pattern}</td>
+                      <td className="num">{humanBytes(p.block_size)}</td>
+                      <td className="num">{p.iodepth}</td>
+                      <td className="num">{p.numjobs}</td>
+                      <td className="num">{humanIops(p.read_iops)}</td>
+                      <td className="num">{humanBps(p.read_bw_bytes)}</td>
+                      <td className="num">{humanIops(p.write_iops)}</td>
+                      <td className="num">{humanBps(p.write_bw_bytes)}</td>
+                      <td className="num">{humanNs(p.read_clat_mean_ns ?? p.write_clat_mean_ns)}</td>
+                      <td className="num">{humanNs(p.read_clat_p99_ns ?? p.write_clat_p99_ns)}</td>
+                      <td className="num">{humanNs(p.read_clat_p9999_ns ?? p.write_clat_p9999_ns)}</td>
                     </tr>
                     {isExpanded && hasDetails && (
                       <tr>
-                        <td colSpan={14} style={{ background: "var(--bg-inset)", padding: 12 }}>
+                        <td colSpan={15} style={{ background: "var(--bg-inset)", padding: 12, whiteSpace: "normal" }}>
                           <div className="col" style={{ gap: 8 }}>
                             {p.error_message && (
                               <div className="mono tone-err" style={{ fontSize: 12 }}>

@@ -30,9 +30,11 @@ function LeaderboardPanel({
   const isBw = data.metric.includes("_bw_");
   const fmt = isLatency ? humanNs : isBw ? humanBps : humanIops;
   return (
-    <div className="card" style={{ paddingBottom: 8 }}>
-      <h3>{data.title}</h3>
-      <div className="table-scroll table-bleed">
+    <div className="card card-table">
+      <div className="card-table-head">
+        <h3 style={{ margin: 0 }}>{data.title}</h3>
+      </div>
+      <div className="table-scroll">
         <table>
           <thead>
             <tr>
@@ -83,7 +85,6 @@ function ActivityChart() {
     <div className="card">
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
         <h3 style={{ margin: 0 }}>{t("dashboard.activity")}</h3>
-        <span className="mono dim" style={{ fontSize: 11 }}>30d</span>
       </div>
       <ReactECharts
         style={{ height: 224 }}
@@ -151,7 +152,7 @@ export default function Dashboard() {
           <>
             <Link to="/devices" className="btn">
               <RefreshCw size={14} strokeWidth={1.75} />
-              <span>{t("nav.devices")}</span>
+              <span>{t("polish.manageDevices")}</span>
             </Link>
             <Link to="/runs/new" className="btn btn-primary">
               <Plus size={15} strokeWidth={2} />
@@ -184,17 +185,25 @@ export default function Dashboard() {
           sub={
             fleet.data ? (
               <span>
-                <span className="tone-ok">{fleet.data.complete_runs} ok</span>
+                <span className="tone-ok nowrap">
+                  {fleet.data.complete_runs} {t("status_labels.complete")}
+                </span>
                 {" · "}
-                <span className={fleet.data.failed_runs > 0 ? "tone-err" : ""}>{fleet.data.failed_runs} fail</span>
+                <span className={fleet.data.failed_runs > 0 ? "tone-err nowrap" : "nowrap"}>
+                  {fleet.data.failed_runs} {t("status_labels.failed")}
+                </span>
                 {" · "}
-                <span>{fleet.data.aborted_runs} aborted</span>
+                <span className="nowrap">
+                  {fleet.data.aborted_runs} {t("status_labels.aborted")}
+                </span>
               </span>
             ) : undefined
           }
           right={
             (status.data?.running_count ?? 0) > 0 ? (
-              <span className="badge badge-running">{status.data?.running_count} LIVE</span>
+              <span className="badge badge-running nowrap">
+                {t("polish.liveCount", { count: status.data?.running_count })}
+              </span>
             ) : undefined
           }
         />
@@ -247,7 +256,7 @@ export default function Dashboard() {
           title={`${t("dashboard.pcieDegradedTitle")} (${degraded.data.length})`}
         >
           <div style={{ marginBottom: 8 }}>{t("dashboard.pcieDegradedHelp")}</div>
-          <div className="table-scroll" style={{ borderRadius: "var(--r-sm)", border: "1px solid var(--warn-border)", background: "var(--bg-elev)" }}>
+          <div className="desktop-only-table table-scroll" style={{ borderRadius: "var(--r-sm)", border: "1px solid var(--warn-border)", background: "var(--bg-elev)" }}>
             <table>
               <thead>
                 <tr>
@@ -269,11 +278,11 @@ export default function Dashboard() {
                           <span className="mono" style={{ fontSize: 12 }}>{e.model}</span>
                         </Link>
                       </td>
-                      <td className="mono">{cap?.pcie_gen} x{cap?.width}</td>
-                      <td className="mono tone-warn" style={{ fontWeight: 600 }}>{st?.pcie_gen} x{st?.width}</td>
+                      <td className="mono nowrap">{cap?.pcie_gen} x{cap?.width}</td>
+                      <td className="mono tone-warn nowrap" style={{ fontWeight: 600 }}>{st?.pcie_gen} x{st?.width}</td>
                       <td>
                         <Link to={`/devices/${encodeURIComponent(e.device_id)}`}>
-                          <ArrowRight size={14} strokeWidth={1.85} />
+                          <ArrowRight size={14} strokeWidth={1.75} />
                         </Link>
                       </td>
                     </tr>
@@ -282,13 +291,32 @@ export default function Dashboard() {
               </tbody>
             </table>
           </div>
+          <div className="mobile-alert-list">
+            {degraded.data.map((e) => {
+              const cap = e.capability as { pcie_gen?: string; width?: number } | null;
+              const st = e.status as { pcie_gen?: string; width?: number } | null;
+              return (
+                <Link key={e.device_id} to={`/devices/${encodeURIComponent(e.device_id)}`} className="mobile-alert-card" style={{ borderColor: "var(--warn-border)" }}>
+                  <div className="mobile-alert-row">
+                    <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>{e.brand} {e.model}</span>
+                    <ArrowRight size={13} strokeWidth={1.75} className="tone-warn" />
+                  </div>
+                  <div className="mono nowrap" style={{ fontSize: 11.5 }}>
+                    <span className="dim">{cap?.pcie_gen} ×{cap?.width}</span>
+                    <span className="dim"> → </span>
+                    <span className="tone-warn" style={{ fontWeight: 600 }}>{st?.pcie_gen} ×{st?.width}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </Banner>
       )}
 
       {alarms.data && alarms.data.length > 0 && (
         <Banner tone="err" title={t("dashboard.alarmsTitle")}>
           <div style={{ marginBottom: 8 }}>{t("dashboard.alarmsHelp")}</div>
-          <div className="table-scroll" style={{ borderRadius: "var(--r-sm)", border: "1px solid var(--danger-border)", background: "var(--bg-elev)" }}>
+          <div className="desktop-only-table table-scroll" style={{ borderRadius: "var(--r-sm)", border: "1px solid var(--danger-border)", background: "var(--bg-elev)" }}>
             <table>
               <thead>
                 <tr>
@@ -304,13 +332,13 @@ export default function Dashboard() {
                 {alarms.data.map((a) => (
                   <tr key={a.run_id}>
                     <td className="mono" style={{ fontSize: 12 }}>{a.model ?? "—"}</td>
-                    <td>{a.profile}</td>
+                    <td className="mono" style={{ fontSize: 12 }}>{a.profile}</td>
                     <td>
                       <span className={`badge badge-${a.status === "aborted" ? "warn" : "err"}`}>
-                        {a.status}
+                        {t(`status_labels.${a.status}` as const, a.status)}
                       </span>
                     </td>
-                    <td className="dim mono" style={{ fontSize: 11.5, whiteSpace: "nowrap" }}>
+                    <td className="dim mono nowrap" style={{ fontSize: 11.5 }}>
                       {a.finished_at ? dayjs(a.finished_at).format("MM-DD HH:mm:ss") : "—"}
                     </td>
                     <td className="dim mono" style={{ fontSize: 11 }}>
@@ -318,13 +346,37 @@ export default function Dashboard() {
                     </td>
                     <td>
                       <Link to={`/runs/${a.run_id}`}>
-                        <ArrowRight size={14} strokeWidth={1.85} />
+                        <ArrowRight size={14} strokeWidth={1.75} />
                       </Link>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="mobile-alert-list">
+            {alarms.data.map((a) => (
+              <Link key={a.run_id} to={`/runs/${a.run_id}`} className="mobile-alert-card" style={{ borderColor: "var(--danger-border)" }}>
+                <div className="mobile-alert-row">
+                  <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>{a.model ?? "—"}</span>
+                  <span className={`badge badge-${a.status === "aborted" ? "warn" : "err"}`}>
+                    {t(`status_labels.${a.status}` as const, a.status)}
+                  </span>
+                </div>
+                <div className="dim mono" style={{ fontSize: 11 }}>{a.profile}</div>
+                {a.error_message && (
+                  <div className="mono tone-err" style={{ fontSize: 11, wordBreak: "break-word" }}>
+                    {a.error_message}
+                  </div>
+                )}
+                <div className="mobile-alert-row dim mono" style={{ fontSize: 11 }}>
+                  <span>{a.finished_at ? dayjs(a.finished_at).format("MM-DD HH:mm:ss") : "—"}</span>
+                  <span style={{ color: "var(--accent)", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                    {t("runs.viewReport")} <ArrowRight size={12} strokeWidth={1.75} />
+                  </span>
+                </div>
+              </Link>
+            ))}
           </div>
         </Banner>
       )}

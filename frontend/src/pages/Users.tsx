@@ -3,15 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import dayjs from "dayjs";
 import { api, type AnvilUser } from "@/api";
-import { ConfirmDialog } from "@/components/ui";
+import { ConfirmDialog, PageHeader } from "@/components/ui";
 
 const ROLES: AnvilUser["role"][] = ["viewer", "operator", "admin"];
-
-function RoleBadge({ role }: { role: AnvilUser["role"] }) {
-  const cls =
-    role === "admin" ? "badge-err" : role === "operator" ? "badge-warn" : "badge";
-  return <span className={`badge ${cls}`}>{role}</span>;
-}
 
 export default function Users() {
   const { t } = useTranslation();
@@ -61,13 +55,12 @@ export default function Users() {
   });
 
   return (
-    <div className="col" style={{ gap: 20 }}>
-      <div className="topbar">
-        <div>
-          <h2>{t("admin.usersTitle")}</h2>
-          <div className="dim" style={{ fontSize: 12 }}>{t("admin.usersSubtitle")}</div>
-        </div>
-      </div>
+    <div className="col" style={{ gap: 18 }}>
+      <PageHeader
+        breadcrumb={<><span>Anvil</span><span>/</span><span>{t("nav.groupAccess")}</span><span>/</span><span className="muted">{t("admin.usersTitle")}</span></>}
+        title={t("admin.usersTitle")}
+        subtitle={t("admin.usersSubtitle")}
+      />
 
       <div className="card">
         <h3>{t("admin.createUser")}</h3>
@@ -79,30 +72,42 @@ export default function Users() {
             createMut.mutate();
           }}
         >
-          <div className="row">
-            <input
-              value={newUsername}
-              placeholder={t("admin.username")}
-              onChange={(e) => setNewUsername(e.target.value)}
-            />
-            <input
-              type="password"
-              value={newPassword}
-              placeholder={t("admin.password")}
-              onChange={(e) => setNewPassword(e.target.value)}
-            />
-            <input
-              value={newDisplayName}
-              placeholder={t("admin.displayName")}
-              onChange={(e) => setNewDisplayName(e.target.value)}
-            />
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value as AnvilUser["role"])}>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+          <div className="row" style={{ alignItems: "end", gap: 10 }}>
+            <label className="col" style={{ gap: 4 }}>
+              <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("admin.username")}</span>
+              <input
+                value={newUsername}
+                placeholder={t("admin.username")}
+                onChange={(e) => setNewUsername(e.target.value)}
+              />
+            </label>
+            <label className="col" style={{ gap: 4 }}>
+              <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("admin.password")}</span>
+              <input
+                type="password"
+                value={newPassword}
+                placeholder={t("admin.password")}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </label>
+            <label className="col" style={{ gap: 4 }}>
+              <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("admin.displayName")}</span>
+              <input
+                value={newDisplayName}
+                placeholder={t("admin.displayName")}
+                onChange={(e) => setNewDisplayName(e.target.value)}
+              />
+            </label>
+            <label className="col" style={{ gap: 4 }}>
+              <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("admin.role")}</span>
+              <select value={newRole} onChange={(e) => setNewRole(e.target.value as AnvilUser["role"])}>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button type="submit" className="btn-primary" disabled={createMut.isPending}>
               {t("admin.createUserBtn")}
             </button>
@@ -111,12 +116,14 @@ export default function Users() {
         </form>
       </div>
 
-      <div className="card">
-        <h3>{t("admin.existingUsers")}</h3>
+      <div className="card card-table">
+        <div className="card-table-head">
+          <h3 style={{ margin: 0 }}>{t("admin.existingUsers")}</h3>
+        </div>
         {users.isLoading ? (
-          <div className="dim">{t("common.loading")}</div>
+          <div className="dim" style={{ padding: "0 16px 16px" }}>{t("common.loading")}</div>
         ) : !users.data || users.data.length === 0 ? (
-          <div className="dim">{t("admin.noUsers")}</div>
+          <div className="dim" style={{ padding: "0 16px 16px" }}>{t("admin.noUsers")}</div>
         ) : (
           <div className="table-scroll">
           <table>
@@ -149,9 +156,6 @@ export default function Users() {
                         </option>
                       ))}
                     </select>
-                    <span style={{ marginLeft: 6 }}>
-                      <RoleBadge role={u.role} />
-                    </span>
                   </td>
                   <td>
                     <label>

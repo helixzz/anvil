@@ -73,23 +73,26 @@ export default function Devices() {
         subtitle={q.data && q.data.length > 0 ? t("devices.summaryCounts", counts) : undefined}
         actions={
           <>
-            <select
-              value={rescanTarget}
-              onChange={(e) => setRescanTarget(e.target.value)}
-              title={t("common.rescan")}
-            >
-              <option value="">{t("devices.allHosts")}</option>
-              {(runnersQ.data ?? []).map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }} className="dim">
+              <span className="nowrap">{t("polish.scanScope")}:</span>
+              <select
+                value={rescanTarget}
+                onChange={(e) => setRescanTarget(e.target.value)}
+                title={t("polish.scanScope")}
+              >
+                <option value="">{t("devices.allHosts")}</option>
+                {(runnersQ.data ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               className="btn-primary"
               onClick={() => rescan.mutate(rescanTarget || undefined)}
               disabled={rescan.isPending}
             >
-              <RefreshCw size={14} strokeWidth={2} />
+              <RefreshCw size={14} strokeWidth={1.75} />
               <span>{rescan.isPending ? t("common.loading") : t("common.rescan")}</span>
             </button>
           </>
@@ -97,26 +100,35 @@ export default function Devices() {
       />
 
       <div className="card" style={{ padding: "12px 16px" }}>
-        <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <select value={hostFilter} onChange={(e) => setHostFilter(e.target.value)}>
-            <option value="">{t("devices.allHosts")}</option>
-            {(runnersQ.data ?? []).map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
-          {sectorFormats.length > 0 && (
-            <select value={sectorFilter} onChange={(e) => setSectorFilter(e.target.value)}>
-              <option value="">{t("devices.allSectors")}</option>
-              {sectorFormats.map((fmt) => (
-                <option key={fmt} value={fmt}>{fmt}</option>
+        <div className="row" style={{ gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+          <label className="col" style={{ gap: 4 }}>
+            <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("polish.filterHost")}</span>
+            <select value={hostFilter} onChange={(e) => setHostFilter(e.target.value)}>
+              <option value="">{t("devices.allHosts")}</option>
+              {(runnersQ.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
               ))}
             </select>
+          </label>
+          {sectorFormats.length > 0 && (
+            <label className="col" style={{ gap: 4 }}>
+              <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("polish.filterSector")}</span>
+              <select value={sectorFilter} onChange={(e) => setSectorFilter(e.target.value)}>
+                <option value="">{t("devices.allSectors")}</option>
+                {sectorFormats.map((fmt) => (
+                  <option key={fmt} value={fmt}>{fmt}</option>
+                ))}
+              </select>
+            </label>
           )}
-          <select value={availFilter} onChange={(e) => setAvailFilter(e.target.value)}>
-            <option value="">{t("devices.allAvailability")}</option>
-            <option value="testable">{t("devices.testable")}</option>
-            <option value="excluded">{t("devices.excluded")}</option>
-          </select>
+          <label className="col" style={{ gap: 4 }}>
+            <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("polish.filterAvail")}</span>
+            <select value={availFilter} onChange={(e) => setAvailFilter(e.target.value)}>
+              <option value="">{t("devices.allAvailability")}</option>
+              <option value="testable">{t("devices.testable")}</option>
+              <option value="excluded">{t("devices.excluded")}</option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -137,8 +149,8 @@ export default function Devices() {
           <EmptyState title={t("devices.noDevices")} />
         </div>
       ) : (
-        <div className="card" style={{ paddingBottom: 8 }}>
-          <div className="table-scroll table-bleed">
+        <div className="card card-table">
+          <div className="table-scroll">
             <table>
             <thead>
               <tr>

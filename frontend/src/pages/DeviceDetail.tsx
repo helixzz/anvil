@@ -45,8 +45,15 @@ export default function DeviceDetail() {
       );
       return {
         xAxis: idx >= 0 ? idx : completed.length - 1,
-        label: { formatter: `fw ${fc.firmware}`, color: palette.textDim, fontSize: 10 },
-        lineStyle: { color: palette.accent, type: "dashed" as const },
+        label: {
+          formatter: `fw ${fc.firmware}`,
+          color: palette.accent,
+          fontSize: 10,
+          fontFamily: palette.fontMono,
+          position: "insideStartBottom" as const,
+          distance: 6,
+        },
+        lineStyle: { color: palette.accent, type: "dashed" as const, opacity: 0.7 },
       };
     });
 
@@ -54,6 +61,7 @@ export default function DeviceDetail() {
       {
         name: t("runs.readIops"),
         type: "bar",
+        barMaxWidth: 36,
         data: readIops,
         itemStyle: { color: palette.read },
         markLine: markLines.length > 0 ? { silent: true, symbol: "none", data: markLines } : undefined,
@@ -63,6 +71,7 @@ export default function DeviceDetail() {
       series.push({
         name: t("runs.writeIops"),
         type: "bar",
+        barMaxWidth: 36,
         data: writeIops,
         itemStyle: { color: palette.write },
       });
@@ -73,7 +82,7 @@ export default function DeviceDetail() {
         type: "line",
         yAxisIndex: 1,
         data: readBw,
-        lineStyle: { color: palette.ok },
+        lineStyle: { color: palette.ok, width: 2 },
         itemStyle: { color: palette.ok },
         smooth: true,
       });
@@ -84,7 +93,7 @@ export default function DeviceDetail() {
         type: "line",
         yAxisIndex: 1,
         data: writeBw,
-        lineStyle: { color: palette.purple },
+        lineStyle: { color: palette.purple, width: 2 },
         itemStyle: { color: palette.purple },
         smooth: true,
       });
@@ -93,12 +102,13 @@ export default function DeviceDetail() {
     return {
       animation: false,
       textStyle: { fontFamily: palette.fontSans },
-      grid: { top: 40, right: 70, bottom: 70, left: 80 },
+      grid: { top: 52, right: 18, bottom: 32, left: 16, containLabel: true },
       tooltip: {
         trigger: "axis",
+        confine: true,
         ...chartTooltipStyle(palette),
       },
-      legend: { textStyle: { color: palette.textDim }, top: 8 },
+      legend: { textStyle: { color: palette.textDim, fontSize: 11.5 }, top: 6 },
       xAxis: {
         type: "category",
         data: labels,
@@ -133,17 +143,24 @@ export default function DeviceDetail() {
   const h = historyQ.data;
 
   return (
-    <div className="col" style={{ gap: 20 }}>
-      <div className="topbar">
-        <div>
-          <h2>
-            <span className="mono">{h.model}</span>
+    <div className="col" style={{ gap: 18 }}>
+      <div className="page-breadcrumb">
+        <Link to="/" style={{ color: "var(--fg-dim)" }}>{t("app.name")}</Link>
+        <span>/</span>
+        <Link to="/devices" style={{ color: "var(--fg-dim)" }}>{t("nav.devices")}</Link>
+        <span>/</span>
+        <span className="muted mono">{h.model || h.serial || id}</span>
+      </div>
+      <div className="page-header">
+        <div className="page-header-main">
+          <h2 className="page-title">
+            <span className="mono">{h.model || "—"}</span>
           </h2>
-          <div className="dim" style={{ fontSize: 12 }}>
-            serial: <span className="mono">{h.serial}</span>
+          <div className="page-subtitle">
+            {h.serial && (<>{t("devices.serial")}: <span className="mono">{h.serial}</span></>)}
             {h.firmware && (
               <>
-                {" · "}fw: <span className="mono">{h.firmware}</span>
+                {h.serial ? " · " : ""}FW: <span className="mono">{h.firmware}</span>
               </>
             )}
             {h.capacity_bytes != null && (

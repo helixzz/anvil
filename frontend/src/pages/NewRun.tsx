@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { api, type Device, type Profile } from "@/api";
 import { formatDuration, humanBytes } from "@/lib/format";
 import { MultiSelect, type MultiSelectOption } from "@/components/MultiSelect";
+import { PageHeader } from "@/components/ui";
 
 // Mirrors the server-side limits in backend/anvil/api/runs.py.
 const MAX_REPEAT = 100;
@@ -153,25 +154,26 @@ export default function NewRun() {
   }
 
   return (
-    <div className="col" style={{ gap: 20 }}>
-      <div className="topbar">
-        <h2>{t("newRun.title")}</h2>
-        <div className="dim" style={{ fontSize: 12 }}>
-          {comboCount > 0
+    <div className="col" style={{ gap: 18 }}>
+      <PageHeader
+        breadcrumb={<><span>Anvil</span><span>/</span><span>{t("nav.groupBenchmark")}</span><span>/</span><span className="muted">{t("newRun.title")}</span></>}
+        title={t("newRun.title")}
+        subtitle={
+          comboCount > 0
             ? t("newRun.batchSummary", {
                 devices: deviceIds.size,
                 profiles: profileNames.size,
                 repeat: repeatCount,
                 total: comboCount,
               })
-            : t("newRun.batchHint")}
-        </div>
-      </div>
+            : t("newRun.batchHint")
+        }
+      />
 
       {testable.length === 0 ? (
         <div className="card dim">{t("newRun.noTestable")}</div>
       ) : (
-        <div className="col" style={{ gap: 16 }}>
+        <div className="col form-narrow" style={{ gap: 14 }}>
           <div className="card">
             <div className="dim" style={{ fontSize: 12, marginBottom: 8 }}>
               {t("newRun.pickDevice")}

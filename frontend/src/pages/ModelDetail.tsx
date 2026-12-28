@@ -276,21 +276,21 @@ export default function ModelDetail() {
                       className={`badge badge-${
                         r.status === "complete"
                           ? "ok"
-                          : r.status === "failed"
+                          : r.status === "failed" || r.status === "aborted"
                             ? "err"
-                            : r.status === "running"
+                            : r.status === "running" || r.status === "preflight"
                               ? "running"
                               : "queued"
                       }`}
                     >
-                      {r.status}
+                      {t(`status_labels.${r.status}` as const, r.status)}
                     </span>
                   </td>
-                  <td className="dim">
-                    {r.started_at ? dayjs(r.started_at).format("YYYY-MM-DD HH:mm") : "—"}
+                  <td className="dim mono nowrap">
+                    {r.started_at ? dayjs(r.started_at).format("YYYY-MM-DD HH:mm:ss") : "—"}
                   </td>
-                  <td className="dim">
-                    {r.finished_at ? dayjs(r.finished_at).format("YYYY-MM-DD HH:mm") : "—"}
+                  <td className="dim mono nowrap">
+                    {r.finished_at ? dayjs(r.finished_at).format("YYYY-MM-DD HH:mm:ss") : "—"}
                   </td>
                   <td>
                     <Link to={`/runs/${r.id}`}>{t("runs.viewReport")} →</Link>

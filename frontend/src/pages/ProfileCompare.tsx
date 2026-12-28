@@ -7,6 +7,7 @@ import { api } from "@/api";
 import { humanBps, humanIops, humanNs } from "@/lib/format";
 import { MultiSelect, type MultiSelectOption } from "@/components/MultiSelect";
 import Plot3DBars from "@/components/Plot3DBars";
+import { EmptyState } from "@/components/ui";
 import {
   chartTooltipStyle,
   contrastTextForHex,
@@ -201,26 +202,26 @@ export default function ProfileCompare() {
             </select>
           </div>
           <div className="col" style={{ gap: 4 }}>
-            <span className="dim" style={{ fontSize: 11 }}>{t("profileCompare.groupBy")}</span>
-            <div className="row" style={{ gap: 0 }}>
+            <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("profileCompare.groupBy")}</span>
+            <div className="segmented" role="group">
               <button
-                className={groupBy === "model" ? "btn-primary" : ""}
+                type="button"
+                aria-pressed={groupBy === "model"}
                 onClick={() => { setGroupBy("model"); setResult(null); }}
-                style={{ fontSize: 12, padding: "6px 10px", borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
               >
                 {t("profileCompare.groupByModel")}
               </button>
               <button
-                className={groupBy === "device" ? "btn-primary" : ""}
+                type="button"
+                aria-pressed={groupBy === "device"}
                 onClick={() => { setGroupBy("device"); setResult(null); }}
-                style={{ fontSize: 12, padding: "6px 10px", borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}
               >
                 {t("profileCompare.groupByDevice")}
               </button>
             </div>
           </div>
-          <div className="col" style={{ gap: 4, minWidth: 360, flex: "1 1 360px" }}>
-            <span className="dim" style={{ fontSize: 11 }}>
+          <div className="col" style={{ gap: 4, minWidth: 320, flex: "1 1 320px" }}>
+            <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>
               {groupBy === "model" ? t("profileCompare.pickModels") : t("profileCompare.pickDevices")}
             </span>
             <MultiSelect
@@ -241,31 +242,40 @@ export default function ProfileCompare() {
             />
           </div>
           <div className="col" style={{ gap: 4 }}>
-            <span className="dim" style={{ fontSize: 11 }}>{t("profileCompare.viewMode")}</span>
-            <div className="row" style={{ gap: 0 }}>
+            <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>{t("profileCompare.viewMode")}</span>
+            <div className="segmented" role="group">
               <button
-                className={viewMode === "heatmap" ? "btn-primary" : ""}
+                type="button"
+                aria-pressed={viewMode === "heatmap"}
                 onClick={() => setViewMode("heatmap")}
-                style={{ fontSize: 12, padding: "6px 10px", borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
               >
                 {t("profileCompare.viewHeatmap")}
               </button>
               <button
-                className={viewMode === "3d" ? "btn-primary" : ""}
+                type="button"
+                aria-pressed={viewMode === "3d"}
                 onClick={() => setViewMode("3d")}
-                style={{ fontSize: 12, padding: "6px 10px", borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}
               >
                 {t("profileCompare.view3D")}
               </button>
             </div>
           </div>
-          <button className="btn-primary" onClick={load} disabled={loading || !profileName || selected.size === 0}>
+          <button type="button" className="btn-primary" onClick={load} disabled={loading || !profileName || selected.size === 0}>
             {loading ? t("profileCompare.loading") : t("profileCompare.compare")}
           </button>
         </div>
       </div>
 
       {error && <div className="badge badge-err" style={{ padding: 8 }}>{error}</div>}
+
+      {!result && !loading && (
+        <div className="card">
+          <EmptyState
+            title={t("polish.profileCompareEmptyTitle")}
+            description={t("polish.profileCompareEmptyDesc")}
+          />
+        </div>
+      )}
 
       {result && result.series.length > 0 && (
         <div className="col" style={{ gap: 24 }}>

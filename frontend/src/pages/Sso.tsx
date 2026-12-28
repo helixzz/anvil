@@ -181,8 +181,8 @@ export default function Sso() {
                         </select>
                       </td>
                       <td>
-                        <button type="button" className="btn-danger" onClick={() => removeMapping(i)}>
-                          {t("common.cancel")}
+                        <button type="button" className="btn-danger btn-sm" onClick={() => removeMapping(i)}>
+                          {t("polish.removeMapping")}
                         </button>
                       </td>
                     </tr>

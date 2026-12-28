@@ -125,7 +125,7 @@ export default function Runs() {
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setOffset(0); setSelected(new Set()); }}
             >
-              <option value="">*</option>
+              <option value="">{t("polish.allStatuses")}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>{t(`status_labels.${s}` as const, s)}</option>
               ))}
@@ -190,8 +190,8 @@ export default function Runs() {
           />
         </div>
       ) : (
-        <div className="card" style={{ paddingBottom: 12 }}>
-          <div className="table-scroll table-bleed">
+        <div className="card card-table">
+          <div className="table-scroll">
             <table>
               <thead>
                 <tr>
