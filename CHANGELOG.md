@@ -7,6 +7,16 @@ All notable changes to Anvil are recorded here. Versioning follows
 - **MINOR** bumps for user-visible feature additions and schema changes.
 - **PATCH** bumps for internal-only fixes and polish.
 
+## 1.16.2 — 2026-12-28
+
+### Fixed
+- **Show zero-duration `skipped` phases in the RunTelemetryChart phase strip.**
+  Skipped phases (e.g. `< 4 KiB` phases on 4Kn drives where `started_at ==
+  finished_at`) are now rendered as slim amber tick markers ordered by
+  `phase_order` with their skip reason on hover, without distorting time
+  proportions, stacking duplicate boundary lines, or polluting crosshair phase
+  lookup.
+
 ## 1.16.1 — 2026-12-28
 
 ### Fixed

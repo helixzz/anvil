@@ -1346,6 +1346,7 @@ button.btn-primary:disabled {
 }
 .phase-strip-seg.is-alt { background: var(--bg-elev-2); }
 .phase-strip-seg.is-skipped { background: var(--warn-soft); color: var(--warn); }
+.phase-strip-seg.is-skipped.is-instant { flex: 0 0 6px; padding: 0; }
 .phase-strip-seg.is-failed { background: var(--danger-soft); color: var(--danger); }
 
 /* Non-wrapping, sticky phase metrics table */

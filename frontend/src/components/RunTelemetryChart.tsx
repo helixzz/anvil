@@ -129,26 +129,34 @@ export function RunTelemetryChart({ metrics, phases, thermalThreshold }: Props) 
       start: number;
       end: number;
       status: string;
+      isInstant: boolean;
+      message: string | null;
     }[] = [];
     for (const p of phases) {
       if (!p.started_at) continue;
       const start = new Date(p.started_at).getTime();
-      const end = p.finished_at ? new Date(p.finished_at).getTime() : parsed.maxT || start + 1000;
-      if (Number.isNaN(start) || end <= start) continue;
+      if (Number.isNaN(start)) continue;
+      const status = p.status ?? "complete";
+      const rawEnd = p.finished_at ? new Date(p.finished_at).getTime() : parsed.maxT || start + 1000;
+      const isInstant = status === "skipped" && (Number.isNaN(rawEnd) || rawEnd <= start);
+      if (!isInstant && (Number.isNaN(rawEnd) || rawEnd <= start)) continue;
       out.push({
         name: p.phase_name,
         order: p.phase_order,
         start,
-        end,
-        status: p.status ?? "complete",
+        end: isInstant ? start : rawEnd,
+        status,
+        isInstant,
+        message: p.error_message ?? null,
       });
     }
-    out.sort((a, b) => a.start - b.start);
+    out.sort((a, b) => (a.start - b.start) || (a.order - b.order));
     return out;
   }, [phases, parsed.maxT]);
 
   function findPhaseAt(ts: number): string | null {
     for (const pr of phaseRanges) {
+      if (pr.isInstant) continue;
       if (ts >= pr.start && ts <= pr.end) return pr.name;
     }
     return null;
@@ -165,9 +173,10 @@ export function RunTelemetryChart({ metrics, phases, thermalThreshold }: Props) 
   }
 
   const boundaryLines = useMemo(() => {
-    if (!showPhaseLines || phaseRanges.length <= 1) return [];
+    const timed = phaseRanges.filter((pr) => !pr.isInstant);
+    if (!showPhaseLines || timed.length <= 1) return [];
     // Skip first boundary when it sits flush against the Y axis.
-    return phaseRanges.slice(1).map((pr) => ({
+    return timed.slice(1).map((pr) => ({
       xAxis: pr.start,
       lineStyle: { color: palette.axis, type: "dashed" as const, width: 1, opacity: 0.45 },
       label: { show: false },
@@ -557,23 +566,28 @@ export function RunTelemetryChart({ metrics, phases, thermalThreshold }: Props) 
       {phaseRanges.length > 0 && spanTotal > 0 && (
         <div className="phase-strip" aria-label={t("telemetry.phaseLabel")}>
           {phaseRanges.map((pr, idx) => {
-            const pct = ((pr.end - pr.start) / spanTotal) * 100;
+            const pct = pr.isInstant ? 0 : ((pr.end - pr.start) / spanTotal) * 100;
             const cls =
               pr.status === "failed"
                 ? "is-failed"
                 : pr.status === "skipped"
-                  ? "is-skipped"
+                  ? pr.isInstant
+                    ? "is-skipped is-instant"
+                    : "is-skipped"
                   : idx % 2 === 1
                     ? "is-alt"
                     : "";
+            const title = pr.message
+              ? `#${pr.order} ${pr.name} (${pr.status}) — ${pr.message}`
+              : `#${pr.order} ${pr.name} (${pr.status})`;
             return (
               <div
                 key={`${pr.order}-${pr.name}`}
                 className={`phase-strip-seg ${cls}`}
-                style={{ width: `${Math.max(0.5, pct)}%` }}
-                title={`#${pr.order} ${pr.name} (${pr.status})`}
+                style={pr.isInstant ? undefined : { width: `${Math.max(0.5, pct)}%` }}
+                title={title}
               >
-                {pct >= 4.2 ? `#${pr.order}` : ""}
+                {!pr.isInstant && pct >= 4.2 ? `#${pr.order}` : ""}
               </div>
             );
           })}
