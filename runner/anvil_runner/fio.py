@@ -170,11 +170,20 @@ class FioRunner:
         stderr_output = stderr_task.result()
 
         if rc != 0:
-            yield {"event": "phase_failed", "payload": {
+            fio_result = _parse_last_json_object("".join(stdout_all))
+            stderr_excerpt = _truncate_stderr(stderr_output)
+            error_summary = _extract_fio_error(stderr_output, rc, fio_result)
+            payload: dict[str, Any] = {
                 "phase_name": phase.name,
                 "returncode": rc,
-                "stderr": stderr_output[-2000:],
-            }}
+                "error": error_summary,
+                "stderr": stderr_excerpt,
+            }
+            if fio_result is not None:
+                job_err = _first_job_error(fio_result)
+                if job_err is not None:
+                    payload["fio_errno"] = job_err
+            yield {"event": "phase_failed", "payload": payload}
             return
 
         fio_result = _parse_last_json_object("".join(stdout_all))
@@ -302,6 +311,44 @@ def _safe_int(value: Any) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _truncate_stderr(text: str, head: int = 1000, tail: int = 2000) -> str:
+    """Keep both the start and end of fio stderr so repeated io_u errors
+    do not push the first failing offset/buflen line out of the excerpt."""
+    if len(text) <= head + tail:
+        return text
+    omitted = len(text) - head - tail
+    return f"{text[:head]}\n... ({omitted} chars omitted) ...\n{text[-tail:]}"
+
+
+def _first_job_error(fio_result: dict[str, Any]) -> int | None:
+    for job in fio_result.get("jobs") or []:
+        err = _safe_int(job.get("error"))
+        if err:
+            return err
+    return None
+
+
+def _extract_fio_error(
+    stderr: str, returncode: int, fio_result: dict[str, Any] | None = None
+) -> str:
+    """Build a concise single-line summary of why fio failed."""
+    lines = [line.strip() for line in stderr.splitlines() if line.strip()]
+    # Prefer fio's final summary line (`fio: pid=..., err=22/..., error=...`).
+    summary = next((line for line in reversed(lines) if "err=" in line and "error=" in line), None)
+    if summary:
+        first_io = next((line for line in lines if "io_u error" in line), None)
+        if first_io and first_io != summary:
+            return f"fio exited with code {returncode}: {summary} ({first_io})"
+        return f"fio exited with code {returncode}: {summary}"
+    if lines:
+        return f"fio exited with code {returncode}: {lines[0]}"
+    if fio_result is not None:
+        job_err = _first_job_error(fio_result)
+        if job_err:
+            return f"fio exited with code {returncode}: errno={job_err} ({os.strerror(job_err)})"
+    return f"fio exited with code {returncode}"
 
 
 def _nested_float(section: dict[str, Any], *keys: str) -> float | None:

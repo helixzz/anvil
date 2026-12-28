@@ -19,6 +19,8 @@ export default function Devices() {
   const runnersQ = useQuery({ queryKey: ["runners"], queryFn: api.listRunners });
 
   const [hostFilter, setHostFilter] = useState<string>("");
+  const [sectorFilter, setSectorFilter] = useState<string>("");
+  const [availFilter, setAvailFilter] = useState<string>("");
   const [rescanTarget, setRescanTarget] = useState<string>("");
   const [rescanErrors, setRescanErrors] = useState<Record<string, string> | null>(null);
 
@@ -36,23 +38,61 @@ export default function Devices() {
     },
   });
 
+  const sectorFormats = useMemo(() => {
+    const s = new Set<string>();
+    for (const d of q.data ?? []) {
+      if (d.sector_format) s.add(d.sector_format);
+    }
+    return Array.from(s).sort();
+  }, [q.data]);
+
+  const counts = useMemo(() => {
+    const all = q.data ?? [];
+    const testable = all.filter((d) => d.is_testable).length;
+    return { testable, excluded: all.length - testable };
+  }, [q.data]);
+
   const filtered = useMemo(() => {
     const all = q.data ?? [];
-    if (!hostFilter) return all;
-    return all.filter((d) => (d.runner_id ?? "") === hostFilter);
-  }, [q.data, hostFilter]);
+    return all.filter((d) => {
+      if (hostFilter && (d.runner_id ?? "") !== hostFilter) return false;
+      if (sectorFilter && (d.sector_format ?? "") !== sectorFilter) return false;
+      if (availFilter === "testable" && !d.is_testable) return false;
+      if (availFilter === "excluded" && d.is_testable) return false;
+      return true;
+    });
+  }, [q.data, hostFilter, sectorFilter, availFilter]);
 
   return (
     <div className="col" style={{ gap: 20 }}>
       <div className="topbar">
-        <h2>{t("devices.title")}</h2>
-        <div className="row" style={{ gap: 8, alignItems: "center" }}>
-          <span className="dim" style={{ fontSize: 12 }}>{t("devices.host")}:</span>
+        <div>
+          <h2 style={{ marginBottom: 2 }}>{t("devices.title")}</h2>
+          {q.data && q.data.length > 0 && (
+            <div className="dim" style={{ fontSize: 12 }}>
+              {t("devices.summaryCounts", counts)}
+            </div>
+          )}
+        </div>
+        <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <select value={hostFilter} onChange={(e) => setHostFilter(e.target.value)}>
             <option value="">{t("devices.allHosts")}</option>
             {(runnersQ.data ?? []).map((r) => (
               <option key={r.id} value={r.id}>{r.name}</option>
             ))}
+          </select>
+          {sectorFormats.length > 0 && (
+            <select value={sectorFilter} onChange={(e) => setSectorFilter(e.target.value)}>
+              <option value="">{t("devices.allSectors")}</option>
+              {sectorFormats.map((fmt) => (
+                <option key={fmt} value={fmt}>{fmt}</option>
+              ))}
+            </select>
+          )}
+          <select value={availFilter} onChange={(e) => setAvailFilter(e.target.value)}>
+            <option value="">{t("devices.allAvailability")}</option>
+            <option value="testable">{t("devices.testable")}</option>
+            <option value="excluded">{t("devices.excluded")}</option>
           </select>
           <select
             value={rescanTarget}
@@ -102,6 +142,7 @@ export default function Devices() {
                 <th>{t("devices.size")}</th>
                 <th>{t("devices.path")}</th>
                 <th>{t("devices.protocol")}</th>
+                <th>{t("devices.sectorFormat")}</th>
                 <th>{t("devices.host")}</th>
                 <th>{t("devices.mountPoints")}</th>
                 <th>{t("devices.testable")}</th>
@@ -123,6 +164,24 @@ export default function Devices() {
                     <td>{humanBytes(d.capacity_bytes)}</td>
                     <td className="mono" style={{ fontSize: 12 }}>{d.current_device_path ?? "—"}</td>
                     <td>{d.protocol}</td>
+                    <td>
+                      {d.sector_format ? (
+                        <span
+                          className={`badge mono ${
+                            d.sector_format === "4Kn"
+                              ? "badge-warn"
+                              : d.sector_format === "512e"
+                                ? "badge-running"
+                                : "badge-queued"
+                          }`}
+                          title={`${d.sector_size_logical ?? "?"} B logical / ${d.sector_size_physical ?? "?"} B physical`}
+                        >
+                          {d.sector_format}
+                        </span>
+                      ) : (
+                        <span className="dim">—</span>
+                      )}
+                    </td>
                     <td style={{ fontSize: 12 }}>
                       {d.runner_id ? (runnerNames.get(d.runner_id) ?? d.runner_id) : "—"}
                     </td>

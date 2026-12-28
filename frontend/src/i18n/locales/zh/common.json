@@ -75,7 +75,12 @@
     "bestReadIops": "最高读 IOPS",
     "bestWriteIops": "最高写 IOPS",
     "bestReadBw": "最高读带宽",
-    "bestWriteBw": "最高写带宽"
+    "bestWriteBw": "最高写带宽",
+    "sectorFormat": "扇区格式",
+    "allSectors": "全部扇区",
+    "filterTestable": "状态",
+    "allAvailability": "全部",
+    "summaryCounts": "{{testable}} 块可测试 · {{excluded}} 块已排除"
   },
   "runs": {
     "title": "运行记录",
@@ -146,7 +151,44 @@
     "sniaRangeBand": "容差区间",
     "sniaCriterion": "判据",
     "sniaObserved": "实测",
-    "sniaLimit": "阈值"
+    "sniaLimit": "阈值",
+    "diagnostics": "故障诊断",
+    "diagCategory": "原因类别",
+    "diagThermal": "温度保护",
+    "diagThermalTriggered": "已触发过热中止（最高 {{max}} °C / 阈值 {{threshold}} °C）",
+    "diagThermalOk": "未过热（最高 {{max}} °C / 阈值 {{threshold}} °C · 未触发过热中止）",
+    "diagThermalNoSamples": "无温度采样（阈值 {{threshold}} °C · 未触发过热中止）",
+    "diagThermalSmartCounters": "NVMe warning_temp_time: {{warn}} · critical_comp_time: {{crit}}",
+    "diagFailedPhase": "失败阶段",
+    "diagExitCode": "退出码 {{code}}",
+    "diagStderr": "fio stderr 输出",
+    "diagJobfile": "fio jobfile 配置",
+    "diagHint": "排查建议",
+    "diagShowDetails": "展开详情",
+    "diagHideDetails": "收起详情",
+    "phaseStatus": "状态",
+    "thermalAbortLine": "过热中止阈值 ({{temp}} °C)",
+    "diagCategories": {
+      "thermal_abort": "过热中止",
+      "sector_size_mismatch": "扇区大小不兼容 (4Kn)",
+      "completed_with_skips": "已完成（跳过不兼容阶段）",
+      "phase_failed": "阶段执行失败",
+      "runner_timeout": "Runner 超时",
+      "api_restart": "API 重启中断",
+      "user_abort": "已中止",
+      "failed": "失败"
+    },
+    "phaseStatuses": {
+      "complete": "已完成",
+      "failed": "失败",
+      "aborted": "已中止",
+      "skipped": "已跳过",
+      "running": "运行中",
+      "pending": "未执行"
+    },
+    "requeueBtn": "重新排队",
+    "requeuePrompt": "该方案为破坏性测试，请输入设备序列号最后 6 位确认重新排队：",
+    "skippedPhasesBadge": "跳过 {{count}} 阶段"
   },
   "newRun": {
     "title": "启动新的基准测试",
@@ -178,7 +220,11 @@
     "repeatHelp": "每个“设备 × 方案”组合按此次数排队，按轮次执行（所有盘先各跑一遍，再整体重复）。",
     "launchN": "启动 {{count}} 个任务",
     "skippedTitle": "已排队 {{created}} 个任务，跳过 {{skipped}} 个组合：",
-    "goToRuns": "查看运行记录"
+    "goToRuns": "查看运行记录",
+    "compatWarningTitle": "扇区格式兼容性提示（{{count}} 项）",
+    "compatWarningItem": "{{model}} ({{serial}}) · {{format}}：逻辑扇区 {{logical}} B，方案 {{profile}} 有 {{phases}}/{{total}} 个阶段块大小过小或未对齐（最小 {{min}} B）。Runner 会自动跳过这些阶段并继续执行其余阶段。",
+    "compatErrorItem": "{{model}} ({{serial}}) · {{format}}：方案 {{profile}} 的全部 {{phases}} 个阶段都与 {{logical}} B 逻辑扇区不兼容（O_DIRECT）。",
+    "compatInfoItem": "{{model}} ({{serial}}) · {{format}}：逻辑 {{logical}} B / 物理 {{physical}} B —— 方案 {{profile}} 有 {{phases}} 个阶段（最小 {{min}} B）可正常运行，但小于物理扇区的写入可能触发 RMW 额外开销。"
   },
   "status_labels": {
     "queued": "排队中",

@@ -261,15 +261,49 @@ async def _run_benchmark_stream(
             current_phase_task.cancel()
 
     thermal_task = asyncio.create_task(_abort_on_thermal(), name=f"thermal-watch-{run_id}")
+    logical_sector_size = _read_logical_sector_size(device_path) if not runner.simulation else None
 
     try:
+        executed_count = 0
+        skipped_count = 0
         for phase_spec in phases_raw:
             if thermal_abort.is_set():
                 break
+            block_size = int(phase_spec["block_size"])
+            phase_name = phase_spec["name"]
+            if (
+                logical_sector_size is not None
+                and logical_sector_size > 0
+                and (block_size < logical_sector_size or block_size % logical_sector_size != 0)
+            ):
+                skipped_count += 1
+                msg = (
+                    f"skipped: block_size {block_size} B is incompatible with "
+                    f"{logical_sector_size} B logical sector size under O_DIRECT"
+                )
+                log.info(
+                    "phase_skipped_sector_mismatch",
+                    run_id=run_id,
+                    phase_name=phase_name,
+                    block_size=block_size,
+                    logical_sector_size=logical_sector_size,
+                )
+                await emit({
+                    "event": "phase_skipped",
+                    "payload": {
+                        "phase_name": phase_name,
+                        "reason": "sector_size_mismatch",
+                        "block_size": block_size,
+                        "logical_sector_size": logical_sector_size,
+                        "message": msg,
+                    },
+                })
+                continue
+            executed_count += 1
             phase = PhaseRequest(
-                name=phase_spec["name"],
+                name=phase_name,
                 pattern=phase_spec["pattern"],
-                block_size=int(phase_spec["block_size"]),
+                block_size=block_size,
                 iodepth=int(phase_spec["iodepth"]),
                 numjobs=int(phase_spec["numjobs"]),
                 runtime_s=int(phase_spec["runtime_s"]),
@@ -290,9 +324,22 @@ async def _run_benchmark_stream(
                     async for event in events:
                         await emit(event)
                         if event["event"] == "phase_failed":
+                            p = event["payload"]
+                            phase_name = p.get("phase_name") or phase.name
+                            err = p.get("error") or f"phase {phase_name} failed"
+                            run_failed_payload: dict[str, Any] = {
+                                "error": err,
+                                "phase_name": phase_name,
+                            }
+                            if p.get("returncode") is not None:
+                                run_failed_payload["returncode"] = p["returncode"]
+                            if p.get("stderr"):
+                                run_failed_payload["stderr"] = p["stderr"]
+                            if p.get("fio_errno") is not None:
+                                run_failed_payload["fio_errno"] = p["fio_errno"]
                             await emit({
                                 "event": "run_failed",
-                                "payload": {"error": event["payload"].get("error") or "phase failed"},
+                                "payload": run_failed_payload,
                             })
                             raise _PhaseFailure()
 
@@ -325,14 +372,44 @@ async def _run_benchmark_stream(
                 },
             })
             return
+        if phases_raw and executed_count == 0 and skipped_count == len(phases_raw):
+            await emit({
+                "event": "run_failed",
+                "payload": {
+                    "error": (
+                        f"all {skipped_count} phase(s) are incompatible with device "
+                        f"logical sector size {logical_sector_size} B under O_DIRECT"
+                    ),
+                },
+            })
+            return
         await emit({"event": "run_complete", "payload": {"run_id": run_id}})
     finally:
         stop_smart.set()
-        thermal_abort.set()
+        if not thermal_task.done():
+            thermal_task.cancel()
         with contextlib.suppress(Exception):
             await asyncio.wait_for(smart_task, timeout=5.0)
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(asyncio.CancelledError, Exception):
             await asyncio.wait_for(thermal_task, timeout=2.0)
+
+
+def _read_logical_sector_size(device_path: str) -> int | None:
+    """Read kernel logical_block_size for a block device via sysfs.
+
+    Returns None when the path is not a local sysfs block device (e.g. loop
+    fixtures or unit-test paths) so execution falls back to running fio as-is.
+    """
+    if not device_path.startswith("/dev/"):
+        return None
+    name = Path(device_path).name
+    sysfs = Path("/sys/block") / name / "queue" / "logical_block_size"
+    try:
+        raw = sysfs.read_text().strip()
+        val = int(raw)
+        return val if val > 0 else None
+    except (OSError, ValueError):
+        return None
 
 
 class _PhaseFailure(Exception):

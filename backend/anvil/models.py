@@ -178,6 +178,10 @@ class RunPhase(Base):
     numjobs: Mapped[int] = mapped_column(Integer, nullable=False)
     rwmix_write_pct: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     runtime_s: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str | None] = mapped_column(String(32))
+    exit_code: Mapped[int | None] = mapped_column(Integer)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    stderr: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime | None] = mapped_column(_tz_datetime)
     finished_at: Mapped[datetime | None] = mapped_column(_tz_datetime)
 

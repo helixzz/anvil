@@ -7,6 +7,73 @@ All notable changes to Anvil are recorded here. Versioning follows
 - **MINOR** bumps for user-visible feature additions and schema changes.
 - **PATCH** bumps for internal-only fixes and polish.
 
+## 1.15.0 — 2026-12-28
+
+### Added
+- **4Kn, 512e, and 512n sector-format support end to end.**
+  - Classified every device as `4Kn`, `512e`, or `512n` across `DeviceOut`,
+    device history, run diagnostics, and UI badges/filters (`Devices` page
+    adds Sector column + sector/availability filters + summary counts).
+  - Runner reads `/sys/block/<dev>/queue/logical_block_size` before each phase
+    and emits `phase_skipped` (instead of crashing mid-run with `EINVAL`) for
+    block sizes incompatible with `O_DIRECT`. Skipped phases keep `NULL`
+    metrics and never fabricate data. Only fails the run if zero phases are
+    compatible.
+  - `check_profile_compatibility()` and the New Run page now distinguish
+    `4Kn` partial skip (`warning`), all-skipped (`error`), and `512e`
+    sub-physical RMW overhead (`info`).
+- **Queue durability & one-click re-queue.**
+  - `JobQueue.submit()` is now idempotent via per-lane `queued_ids`
+    deduplication.
+  - `reconcile_on_startup()` sorts queued runs deterministically by
+    `(queued_at ASC, id ASC)`, pins and passes `runner_id` explicitly, guards
+    each item independently, and logs the real `previous_status` for
+    interrupted `preflight`/`running` runs.
+  - `Schedule` runs now persist a full `profile_snapshot` and real device path.
+  - Added `POST /api/runs/{id}/requeue` (preserving destructive serial
+    confirmation) and a **Re-queue run** button inside the Run Detail
+    diagnostics card.
+- **Repository governance & onboarding docs.** Added `AGENTS.md`,
+  `CLAUDE.md`, and `CONTRIBUTING.md` covering architecture invariants, CI,
+  SemVer rules, release tagging, and safe production deployment; updated
+  `README.md`.
+
+### Changed
+- **UI/UX polish.** Runs list and Run Detail timestamps now include calendar
+  dates (`MM-DD HH:mm:ss`) so overnight batches are unambiguous. Runs list
+  shows skipped-phase badges; Device Detail shows sector format, capacity,
+  localized status badges (fixing `aborted` styling), and failure summaries.
+
+## 1.14.0 — 2026-12-28
+
+### Fixed
+- **Runner no longer swallows fio failure details.** `phase_failed` and
+  `run_failed` now include a concise error summary, exit code, `fio_errno`,
+  and a head+tail `stderr` excerpt so the first failing `io_u error` line is
+  preserved instead of being truncated to `"phase failed"`.
+- **Runner no longer logs false `thermal_abort_triggered` warnings on normal
+  exit or phase failure.** The shutdown path previously called
+  `thermal_abort.set()`, waking the thermal watcher and emitting spurious
+  `thermal_abort_armed` events; it now cancels the watcher task cleanly.
+
+### Added
+- **In-product run diagnostics.** Added `run_phases` columns (`status`,
+  `exit_code`, `error_message`, `stderr`; migration `20261228_0009`) and
+  `anvil.diagnostics.diagnose_run()` to explain both new and historical failed
+  runs directly in the UI and HTML/JSON exports — including 4Kn logical sector
+  size mismatches (`block_size < logical_block_size` with `O_DIRECT`), thermal
+  abort status with max temperature vs threshold, and SMART thermal counters.
+- **Run detail UI:** Diagnostics card at the top of failed/aborted runs (with
+  category, root-cause hint, thermal safety bar, expandable `stderr` and
+  `fio_jobfile`), per-phase **Status** column with inline failure details, and
+  a 75 °C thermal-abort threshold line on the temperature chart.
+- **Runs list UI:** Shows the failing phase name and error summary inline on
+  failed/aborted rows.
+- **Pre-flight sector size compatibility warning:** New Run page warns when
+  selected 4Kn drives are paired with profiles containing smaller/unaligned
+  block sizes (e.g. `ezfio_comprehensive` 512 B / 1 KiB / 2 KiB phases). Batch
+  creation returns a matching `warnings` list without blocking submission.
+
 ## 1.13.0 — 2026-10-30
 
 ### Changed

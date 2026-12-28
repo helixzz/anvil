@@ -152,10 +152,35 @@ export default function Runs() {
                     <span className={`badge ${badgeFor[r.status] ?? "badge-queued"}`}>
                       {t(`status_labels.${r.status}` as const, r.status)}
                     </span>
+                    {r.status === "complete" && (r.skipped_phase_count ?? 0) > 0 && (
+                      <div className="dim mono" style={{ fontSize: 10, marginTop: 3, color: "#fde68a" }}>
+                        {t("runs.skippedPhasesBadge", { count: r.skipped_phase_count })}
+                      </div>
+                    )}
+                    {(r.status === "failed" || r.status === "aborted") &&
+                      (r.failed_phase_name || r.error_message) && (
+                        <div
+                          className="dim mono"
+                          title={[r.failed_phase_name, r.error_message].filter(Boolean).join(": ")}
+                          style={{
+                            fontSize: 11,
+                            marginTop: 3,
+                            maxWidth: 260,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            color: "#fca5a5",
+                          }}
+                        >
+                          {r.failed_phase_name
+                            ? `${r.failed_phase_name}${r.error_message && r.error_message !== "phase failed" ? ` · ${r.error_message}` : ""}`
+                            : r.error_message}
+                        </div>
+                      )}
                   </td>
-                  <td className="dim">{dayjs(r.queued_at).format("HH:mm:ss")}</td>
-                  <td className="dim">{r.started_at ? dayjs(r.started_at).format("HH:mm:ss") : "—"}</td>
-                  <td className="dim">{r.finished_at ? dayjs(r.finished_at).format("HH:mm:ss") : "—"}</td>
+                  <td className="dim" style={{ whiteSpace: "nowrap" }}>{dayjs(r.queued_at).format("MM-DD HH:mm:ss")}</td>
+                  <td className="dim" style={{ whiteSpace: "nowrap" }}>{r.started_at ? dayjs(r.started_at).format("MM-DD HH:mm:ss") : "—"}</td>
+                  <td className="dim" style={{ whiteSpace: "nowrap" }}>{r.finished_at ? dayjs(r.finished_at).format("MM-DD HH:mm:ss") : "—"}</td>
                   <td>
                     <Link to={`/runs/${r.id}`}>{t("runs.viewReport")} →</Link>
                   </td>

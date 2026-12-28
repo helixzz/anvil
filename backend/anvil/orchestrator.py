@@ -29,6 +29,7 @@ class _Lane:
     def __init__(self, runner_id: str) -> None:
         self.runner_id = runner_id
         self.queue: asyncio.Queue[str] = asyncio.Queue()
+        self.queued_ids: set[str] = set()
         self.worker: asyncio.Task[None] | None = None
         self.running_run_id: str | None = None
         self.running_task: asyncio.Task[None] | None = None
@@ -72,15 +73,21 @@ class JobQueue:
         return lane
 
     async def submit(self, run_id: str, runner_id: str | None = None) -> None:
-        """Enqueue a committed run on its runner's lane.
+        """Enqueue a committed run on its runner's lane (idempotent).
 
         `runner_id` may be passed when the caller already knows it;
         otherwise it is read from the run (falling back to the device's
-        runner, which is then pinned onto the run).
+        runner, which is then pinned onto the run). Duplicate enqueues for
+        a run that is already queued or running on the lane are ignored.
         """
         if runner_id is None:
             runner_id = await _resolve_run_runner(run_id)
-        await self._lane(runner_id).queue.put(run_id)
+        lane = self._lane(runner_id)
+        if run_id in lane.queued_ids or lane.running_run_id == run_id:
+            log.debug("run_submit_duplicate_ignored", run_id=run_id, runner_id=runner_id)
+            return
+        lane.queued_ids.add(run_id)
+        await lane.queue.put(run_id)
 
     @property
     def running_run_ids(self) -> dict[str, str]:
@@ -115,6 +122,7 @@ class JobQueue:
                 log.error("queue_get_failed", runner_id=lane.runner_id, error=str(exc), exc_info=True)
                 await asyncio.sleep(1.0)
                 continue
+            lane.queued_ids.discard(run_id)
             lane.running_run_id = run_id
             task = asyncio.create_task(_execute_run(run_id), name=f"anvil-run-{run_id}")
             lane.running_task = task
@@ -156,14 +164,18 @@ class JobQueue:
                         try:
                             device = await session.get(Device, sched.device_id)
                             runner_id = (device.runner_id if device else None) or LOCAL_RUNNER_ID
+                            profile = get_profile(sched.profile_name)
                             run_id = str(ulid.ULID())
                             session.add(Run(
                                 id=run_id,
                                 device_id=sched.device_id,
                                 profile_name=sched.profile_name,
-                                profile_snapshot={},
+                                profile_snapshot=profile.as_dict() if profile else {},
                                 status=RunStatus.QUEUED.value,
-                                device_path_at_run="/dev/auto-scheduled",
+                                device_path_at_run=(
+                                    (device.current_device_path if device else None)
+                                    or "/dev/auto-scheduled"
+                                ),
                                 runner_id=runner_id,
                             ))
                             await session.flush()
@@ -293,6 +305,7 @@ async def reconcile_on_startup() -> list[str]:
             )
         ).scalars().all()
         for row in stale_rows:
+            prev_status = row.status
             row.status = RunStatus.FAILED.value
             row.finished_at = datetime.now(UTC)
             row.error_message = (
@@ -302,20 +315,38 @@ async def reconcile_on_startup() -> list[str]:
             log.warning(
                 "run_failed_on_reconcile",
                 run_id=row.id,
-                previous_status=row.status,
+                previous_status=prev_status,
             )
         queued_rows = (
             await session.execute(
                 select(Run)
                 .where(Run.status == RunStatus.QUEUED.value)
-                .order_by(Run.queued_at.asc())
+                .order_by(Run.queued_at.asc(), Run.id.asc())
             )
         ).scalars().all()
-        requeued = [r.id for r in queued_rows]
+        queued_pairs: list[tuple[str, str | None]] = []
+        for r in queued_rows:
+            rid = r.runner_id
+            if rid is None:
+                device = await session.get(Device, r.device_id)
+                rid = (device.runner_id if device else None) or LOCAL_RUNNER_ID
+                r.runner_id = rid
+            queued_pairs.append((r.id, rid))
     queue = get_queue()
-    for run_id in requeued:
-        await queue.submit(run_id)
-        log.info("run_requeued_on_reconcile", run_id=run_id)
+    requeued: list[str] = []
+    for run_id, runner_id in queued_pairs:
+        try:
+            await queue.submit(run_id, runner_id)
+            requeued.append(run_id)
+            log.info("run_requeued_on_reconcile", run_id=run_id, runner_id=runner_id)
+        except Exception as exc:
+            log.error(
+                "run_requeue_failed_on_reconcile",
+                run_id=run_id,
+                runner_id=runner_id,
+                error=str(exc),
+                exc_info=True,
+            )
     return requeued
 
 
@@ -437,6 +468,19 @@ async def _execute_run(run_id: str) -> None:
                     )
                 else:
                     run.error_message = err or reason
+                if event.kind == "run_aborted":
+                    now = datetime.now(UTC)
+                    phase_rows = (
+                        await session.execute(
+                            select(RunPhase).where(RunPhase.run_id == run_id)
+                        )
+                    ).scalars().all()
+                    for p in phase_rows:
+                        if p.status == "running" and p.finished_at is None:
+                            p.status = "aborted"
+                            p.finished_at = now
+                            if run.error_message and not p.error_message:
+                                p.error_message = run.error_message
             return
         if event.kind == "run_complete":
             saw_complete = True
@@ -478,6 +522,7 @@ async def _handle_event(
             async with session_scope() as session:
                 phase = await session.get(RunPhase, phase_id)
                 if phase is not None:
+                    phase.status = "running"
                     phase.started_at = datetime.now(UTC)
                     if payload.get("jobfile"):
                         phase.fio_jobfile = payload["jobfile"]
@@ -520,6 +565,37 @@ async def _handle_event(
                     value=float(temp_c),
                 )
             )
+    elif kind == "phase_skipped":
+        phase_id = phase_id_by_name.get(payload.get("phase_name", ""))
+        if not phase_id:
+            return
+        async with session_scope() as session:
+            phase = await session.get(RunPhase, phase_id)
+            if phase is None:
+                return
+            now = datetime.now(UTC)
+            phase.status = "skipped"
+            phase.started_at = phase.started_at or now
+            phase.finished_at = now
+            if payload.get("message"):
+                phase.error_message = str(payload["message"])
+    elif kind == "phase_failed":
+        phase_id = phase_id_by_name.get(payload.get("phase_name", ""))
+        if not phase_id:
+            return
+        async with session_scope() as session:
+            phase = await session.get(RunPhase, phase_id)
+            if phase is None:
+                return
+            phase.status = "failed"
+            phase.finished_at = datetime.now(UTC)
+            rc = payload.get("returncode")
+            if isinstance(rc, int):
+                phase.exit_code = rc
+            if payload.get("error"):
+                phase.error_message = str(payload["error"])
+            if payload.get("stderr"):
+                phase.stderr = str(payload["stderr"])
     elif kind == "phase_complete":
         phase_id = phase_id_by_name.get(payload.get("phase_name", ""))
         if not phase_id:
@@ -528,6 +604,7 @@ async def _handle_event(
             phase = await session.get(RunPhase, phase_id)
             if phase is None:
                 return
+            phase.status = "complete"
             phase.finished_at = datetime.now(UTC)
             phase.fio_result = payload.get("fio_result")
             summary = payload.get("summary") or {}

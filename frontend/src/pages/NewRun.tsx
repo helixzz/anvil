@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
-import { api, type Device } from "@/api";
+import { api, type Device, type Profile } from "@/api";
 import { formatDuration, humanBytes } from "@/lib/format";
 import { MultiSelect, type MultiSelectOption } from "@/components/MultiSelect";
 
@@ -48,7 +48,7 @@ export default function NewRun() {
   const deviceOptions: MultiSelectOption[] = testable.map((d) => ({
     value: d.id,
     label: `${d.model} · ${d.serial} · @${runnerName(d.runner_id)}`,
-    sub: `${humanBytes(d.capacity_bytes)} · ${d.current_device_path || "—"}`,
+    sub: `${humanBytes(d.capacity_bytes)}${d.sector_format ? ` · ${d.sector_format}` : ""} · ${d.current_device_path || "—"}`,
   }));
 
   const profileOptions: MultiSelectOption[] = profiles.map((p) => ({
@@ -61,6 +61,62 @@ export default function NewRun() {
   const selectedProfiles = profiles.filter((p) => profileNames.has(p.name));
   const destructiveProfiles = selectedProfiles.filter((p) => p.destructive);
   const needsSerial = selectedDevices.length > 0 && destructiveProfiles.length > 0;
+  interface CompatNotice {
+    severity: "error" | "warning" | "info";
+    device: Device;
+    profile: Profile;
+    format: string;
+    logical: number;
+    physical: number | null;
+    count: number;
+    total: number;
+    minBs: number;
+  }
+  const compatWarnings: CompatNotice[] = [];
+  for (const d of selectedDevices) {
+    const logical = d.sector_size_logical;
+    const physical = d.sector_size_physical;
+    const fmt = d.sector_format ?? (logical ? `${logical} B` : "");
+    if (!logical || logical <= 0) continue;
+    for (const p of selectedProfiles) {
+      const bad = p.phases.filter(
+        (ph) => ph.block_size < logical || ph.block_size % logical !== 0,
+      );
+      if (bad.length > 0) {
+        const minBs = Math.min(...bad.map((ph) => ph.block_size));
+        const allBad = bad.length === p.phases.length && p.phases.length > 0;
+        compatWarnings.push({
+          severity: allBad ? "error" : "warning",
+          device: d,
+          profile: p,
+          format: fmt,
+          logical,
+          physical,
+          count: bad.length,
+          total: p.phases.length,
+          minBs,
+        });
+      } else if (physical && physical > logical) {
+        const subPhys = p.phases.filter(
+          (ph) => ph.block_size < physical || ph.block_size % physical !== 0,
+        );
+        if (subPhys.length > 0) {
+          const minBs = Math.min(...subPhys.map((ph) => ph.block_size));
+          compatWarnings.push({
+            severity: "info",
+            device: d,
+            profile: p,
+            format: fmt,
+            logical,
+            physical,
+            count: subPhys.length,
+            total: p.phases.length,
+            minBs,
+          });
+        }
+      }
+    }
+  }
   const repeatCount = Number.isFinite(repeat) ? Math.min(Math.max(Math.trunc(repeat), 1), MAX_REPEAT) : 1;
   const comboCount = deviceIds.size * profileNames.size * repeatCount;
   const tooMany = comboCount > MAX_BATCH_RUNS;
@@ -229,6 +285,79 @@ export default function NewRun() {
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {compatWarnings.length > 0 && (
+            <div
+              className="card"
+              style={{
+                background: compatWarnings.some((w) => w.severity === "error")
+                  ? "rgba(127, 29, 29, 0.25)"
+                  : compatWarnings.some((w) => w.severity === "warning")
+                    ? "rgba(217, 119, 6, 0.14)"
+                    : "rgba(37, 99, 235, 0.12)",
+                border: `1px solid ${
+                  compatWarnings.some((w) => w.severity === "error")
+                    ? "#991b1b"
+                    : compatWarnings.some((w) => w.severity === "warning")
+                      ? "#b45309"
+                      : "#1d4ed8"
+                }`,
+                fontSize: 12,
+              }}
+            >
+              <div style={{ fontWeight: 600, color: "#fde68a", marginBottom: 6 }}>
+                ⚠ {t("newRun.compatWarningTitle", { count: compatWarnings.length })}
+              </div>
+              <div className="col" style={{ gap: 4 }}>
+                {compatWarnings.map((w) => (
+                  <div
+                    key={`${w.device.id}-${w.profile.name}-${w.severity}`}
+                    className="mono"
+                    style={{
+                      fontSize: 11,
+                      color:
+                        w.severity === "error"
+                          ? "#fca5a5"
+                          : w.severity === "warning"
+                            ? "#fde68a"
+                            : "#93c5fd",
+                    }}
+                  >
+                    {w.severity === "error"
+                      ? t("newRun.compatErrorItem", {
+                          model: w.device.model,
+                          serial: w.device.serial,
+                          format: w.format,
+                          logical: w.logical,
+                          profile: w.profile.name,
+                          phases: w.count,
+                        })
+                      : w.severity === "warning"
+                        ? t("newRun.compatWarningItem", {
+                            model: w.device.model,
+                            serial: w.device.serial,
+                            format: w.format,
+                            logical: w.logical,
+                            profile: w.profile.name,
+                            phases: w.count,
+                            total: w.total,
+                            min: w.minBs,
+                          })
+                        : t("newRun.compatInfoItem", {
+                            model: w.device.model,
+                            serial: w.device.serial,
+                            format: w.format,
+                            logical: w.logical,
+                            physical: w.physical ?? "?",
+                            profile: w.profile.name,
+                            phases: w.count,
+                            min: w.minBs,
+                          })}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

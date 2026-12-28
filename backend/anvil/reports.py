@@ -258,6 +258,51 @@ def render_run_html(
         </table>
         """
 
+    diag = run.get("diagnostics") or {}
+    diag_block = ""
+    if (
+        run.get("status") in ("failed", "aborted")
+        or run.get("error_message")
+        or diag.get("skipped_phase_count", 0) > 0
+    ):
+        summary = diag.get("summary") or run.get("error_message") or "Run did not complete."
+        category = diag.get("category") or run.get("status")
+        hint = diag.get("hint")
+        thermal = diag.get("thermal") or {}
+        max_t = thermal.get("max_temp_c")
+        thermal_line = ""
+        if max_t is not None or thermal.get("triggered"):
+            t_state = "triggered" if thermal.get("triggered") else "not triggered"
+            thermal_line = (
+                f'<tr><th>Thermal</th><td class="mono">'
+                f'max {_e(max_t)} °C / threshold {_e(thermal.get("threshold_c", 75))} °C '
+                f'(thermal abort {t_state})</td></tr>'
+            )
+        fp = diag.get("failed_phase") or {}
+        fp_line = ""
+        if fp:
+            fp_line = (
+                f'<tr><th>Failed phase</th><td class="mono">'
+                f'#{_e(fp.get("phase_order"))} {_e(fp.get("phase_name"))} '
+                f'(bs={_e(fp.get("block_size"))} B, exit={_e(fp.get("exit_code"))})</td></tr>'
+            )
+        stderr_block = ""
+        if fp.get("stderr"):
+            stderr_block = f'<pre class="diag-pre">{_e(fp["stderr"])}</pre>'
+        hint_line = f'<p class="dim">{_e(hint)}</p>' if hint else ""
+        diag_block = f"""
+        <div class="diag-box">
+          <h2>Diagnostics <span class="badge warn">{_e(category)}</span></h2>
+          <table class="kv">
+            <tr><th>Summary</th><td class="mono">{_e(summary)}</td></tr>
+            {fp_line}
+            {thermal_line}
+          </table>
+          {hint_line}
+          {stderr_block}
+        </div>
+        """
+
     return f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8" />
@@ -282,6 +327,9 @@ th {{ color: #94a3b8; font-weight: 500; font-size: 11px; text-transform: upperca
 .axis-label {{ font-size: 10px; }}
 .badge {{ display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; }}
 .warn {{ background: #422006; color: #fde68a; }}
+.diag-box {{ margin: 16px 0; padding: 12px 16px; background: #2d141c; border: 1px solid #7f1d1d; border-radius: 6px; }}
+.diag-box h2 {{ border-bottom-color: #7f1d1d; margin-top: 0; }}
+.diag-pre {{ background: #0b1220; border: 1px solid #233256; border-radius: 4px; padding: 10px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; white-space: pre-wrap; overflow-x: auto; }}
 .meta {{ color: #94a3b8; font-size: 12px; }}
 .footer {{ margin-top: 40px; padding-top: 12px; border-top: 1px solid #233256; color: #94a3b8; font-size: 11px; }}
 @media print {{ body {{ background: white; color: black; }} .chart, .chart-empty {{ background: white; border-color: #ccc; }} th, td {{ border-bottom-color: #ccc; }} }}
@@ -295,6 +343,8 @@ th {{ color: #94a3b8; font-weight: 500; font-size: 11px; text-transform: upperca
   finished <span class="mono">{_e(run.get('finished_at', '—'))}</span> ·
   generated <span class="mono">{now}</span>
 </div>
+
+{diag_block}
 
 {device_block}
 

@@ -94,6 +94,7 @@ export interface Device {
   capacity_bytes: number | null;
   sector_size_logical: number | null;
   sector_size_physical: number | null;
+  sector_format?: string | null;
   wwid: string | null;
   current_device_path: string | null;
   is_testable: boolean;
@@ -132,6 +133,56 @@ export interface Profile {
   phases: ProfilePhase[];
 }
 
+export interface RunThermalSummary {
+  threshold_c: number;
+  consecutive_samples_required: number;
+  triggered: boolean;
+  sample_count: number;
+  min_temp_c: number | null;
+  max_temp_c: number | null;
+  avg_temp_c: number | null;
+  warning_temp_time_before?: number | null;
+  warning_temp_time_after?: number | null;
+  critical_comp_time_before?: number | null;
+  critical_comp_time_after?: number | null;
+}
+
+export interface RunFailedPhase {
+  id: string;
+  phase_order: number;
+  phase_name: string;
+  status: string;
+  pattern: string;
+  block_size: number;
+  iodepth: number;
+  numjobs: number;
+  runtime_s: number;
+  exit_code: number | null;
+  error_message: string | null;
+  stderr: string | null;
+  fio_jobfile: string | null;
+}
+
+export interface RunSkippedPhase {
+  phase_order: number;
+  phase_name: string;
+  block_size: number;
+  message: string | null;
+}
+
+export interface RunDiagnostics {
+  category: string | null;
+  summary: string | null;
+  hint: string | null;
+  thermal: RunThermalSummary;
+  failed_phase: RunFailedPhase | null;
+  skipped_phases?: RunSkippedPhase[];
+  skipped_phase_count?: number;
+  device_sector_size_logical: number | null;
+  device_sector_size_physical: number | null;
+  device_sector_format?: string | null;
+}
+
 export interface RunPhase {
   id: string;
   phase_order: number;
@@ -142,6 +193,11 @@ export interface RunPhase {
   numjobs: number;
   rwmix_write_pct: number;
   runtime_s: number;
+  status?: string | null;
+  exit_code?: number | null;
+  error_message?: string | null;
+  stderr?: string | null;
+  fio_jobfile?: string | null;
   started_at: string | null;
   finished_at: string | null;
   read_iops: number | null;
@@ -174,6 +230,7 @@ export interface Run {
 host_system?: Record<string, unknown> | null;
 smart_before?: Record<string, unknown> | null;
   smart_after?: Record<string, unknown> | null;
+  diagnostics?: RunDiagnostics | null;
   runner_id: string | null;
 }
 
@@ -188,6 +245,9 @@ export interface RunSummary {
   started_at: string | null;
   finished_at: string | null;
   runner_id: string | null;
+  error_message?: string | null;
+  failed_phase_name?: string | null;
+  skipped_phase_count?: number;
 }
 
 export interface SystemStatus {
@@ -247,6 +307,11 @@ export interface PhaseSummary {
   numjobs: number;
   rwmix_write_pct: number;
   runtime_s: number;
+  status?: string | null;
+  exit_code?: number | null;
+  error_message?: string | null;
+  stderr?: string | null;
+  fio_jobfile?: string | null;
   started_at: string | null;
   finished_at: string | null;
   read_iops: number | null;
@@ -391,12 +456,18 @@ export interface DeviceHistoryEntry {
   best_read_bw_bytes: number | null;
   best_write_bw_bytes: number | null;
   phase_count: number;
+  error_message?: string | null;
 }
 export interface DeviceHistory {
   device_id: string;
   model: string;
   serial: string;
   firmware: string | null;
+  protocol?: string | null;
+  capacity_bytes?: number | null;
+  sector_size_logical?: number | null;
+  sector_size_physical?: number | null;
+  sector_format?: string | null;
   pcie?: Record<string, unknown> | null;
   runs: DeviceHistoryEntry[];
   firmware_changes: { captured_at: string; firmware: string }[];
@@ -722,6 +793,13 @@ export const api = {
     jsonFetch<{ run_id: string; result: string }>(`/api/runs/${id}/abort`, {
       method: "POST",
     }),
+  requeueRun: (id: string, confirmSerialLast6?: string) =>
+    jsonFetch<Run>(`/api/runs/${encodeURIComponent(id)}/requeue`, {
+      method: "POST",
+      body: JSON.stringify(
+        confirmSerialLast6 ? { confirm_serial_last6: confirmSerialLast6 } : {},
+      ),
+    }),
   batchDeleteRuns: (runIds: string[]) =>
     jsonFetch<{ deleted: number; requested: number }>(`/api/runs/batch`, {
       method: "DELETE",
@@ -755,7 +833,12 @@ export const api = {
     repeat?: number;
     confirm_serial?: Record<string, string>;
   }) =>
-    jsonFetch<{ created: number; run_ids: string[]; skipped: { device_id: string; profile_name: string; reason: string }[] }>(
+    jsonFetch<{
+      created: number;
+      run_ids: string[];
+      skipped: { device_id: string; profile_name: string; reason: string }[];
+      warnings?: { device_id: string; device_serial: string; profile_name: string; code: string; message: string }[];
+    }>(
       "/api/runs/batch",
       { method: "POST", body: JSON.stringify(body) },
     ),

@@ -14,6 +14,7 @@ from sqlalchemy.orm import selectinload
 from anvil.api import require_bearer
 from anvil.auth import require_operator
 from anvil.db import get_session
+from anvil.diagnostics import classify_sector_format
 from anvil.discovery import discover
 from anvil.logging import get_logger
 from anvil.models import Device, DeviceSnapshot, Run, Runner
@@ -61,10 +62,16 @@ def _vendor_from_product(product_name: str) -> str | None:
     return None
 
 
+def _device_to_out(d: Device) -> DeviceOut:
+    out = DeviceOut.model_validate(d)
+    out.sector_format = classify_sector_format(d.sector_size_logical, d.sector_size_physical)
+    return out
+
+
 @router.get("", response_model=list[DeviceOut])
-async def list_devices(session: AsyncSession = Depends(get_session)) -> list[Device]:
+async def list_devices(session: AsyncSession = Depends(get_session)) -> list[DeviceOut]:
     result = await session.execute(select(Device).order_by(Device.last_seen.desc()))
-    return list(result.scalars())
+    return [_device_to_out(d) for d in result.scalars()]
 
 
 @router.post("/rescan", response_model=list[DeviceOut], dependencies=[Depends(require_operator)])
@@ -197,7 +204,7 @@ async def rescan(
 
     await session.commit()
     refreshed = await session.execute(select(Device).order_by(Device.last_seen.desc()))
-    return list(refreshed.scalars())
+    return [_device_to_out(d) for d in refreshed.scalars()]
 
 
 @router.get("/{device_id}/history")
@@ -250,6 +257,7 @@ async def get_device_history(
                 "best_read_bw_bytes": best_read_bw,
                 "best_write_bw_bytes": best_write_bw,
                 "phase_count": len(r.phases),
+                "error_message": r.error_message,
             }
         )
 
@@ -272,6 +280,11 @@ async def get_device_history(
         "model": device.model,
         "serial": device.serial,
         "firmware": device.firmware,
+        "protocol": device.protocol,
+        "capacity_bytes": device.capacity_bytes,
+        "sector_size_logical": device.sector_size_logical,
+        "sector_size_physical": device.sector_size_physical,
+        "sector_format": classify_sector_format(device.sector_size_logical, device.sector_size_physical),
         "pcie": (device.metadata_json or {}).get("pcie"),
         "runs": entries,
         "firmware_changes": firmware_changes,
@@ -279,11 +292,11 @@ async def get_device_history(
 
 
 @router.get("/{device_id}", response_model=DeviceOut)
-async def get_device(device_id: str, session: AsyncSession = Depends(get_session)) -> Device:
+async def get_device(device_id: str, session: AsyncSession = Depends(get_session)) -> DeviceOut:
     device = await session.get(Device, device_id)
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
-    return device
+    return _device_to_out(device)
 
 
 @router.get("/{device_id}/snapshots")

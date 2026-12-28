@@ -75,7 +75,12 @@
     "bestReadIops": "Best read IOPS",
     "bestWriteIops": "Best write IOPS",
     "bestReadBw": "Best read BW",
-    "bestWriteBw": "Best write BW"
+    "bestWriteBw": "Best write BW",
+    "sectorFormat": "Sector",
+    "allSectors": "All sectors",
+    "filterTestable": "Availability",
+    "allAvailability": "All",
+    "summaryCounts": "{{testable}} testable · {{excluded}} excluded"
   },
   "runs": {
     "title": "Runs",
@@ -146,7 +151,44 @@
     "sniaRangeBand": "Range tolerance",
     "sniaCriterion": "Criterion",
     "sniaObserved": "Observed",
-    "sniaLimit": "Limit"
+    "sniaLimit": "Limit",
+    "diagnostics": "Diagnostics",
+    "diagCategory": "Category",
+    "diagThermal": "Thermal",
+    "diagThermalTriggered": "Thermal abort triggered (max {{max}} °C / threshold {{threshold}} °C)",
+    "diagThermalOk": "Not overheated (max {{max}} °C / threshold {{threshold}} °C · abort not triggered)",
+    "diagThermalNoSamples": "No temperature samples recorded (threshold {{threshold}} °C · abort not triggered)",
+    "diagThermalSmartCounters": "NVMe warning_temp_time: {{warn}} · critical_comp_time: {{crit}}",
+    "diagFailedPhase": "Failed phase",
+    "diagExitCode": "exit {{code}}",
+    "diagStderr": "fio stderr",
+    "diagJobfile": "fio jobfile",
+    "diagHint": "Suggestion",
+    "diagShowDetails": "Show details",
+    "diagHideDetails": "Hide details",
+    "phaseStatus": "Status",
+    "thermalAbortLine": "Thermal abort ({{temp}} °C)",
+    "diagCategories": {
+      "thermal_abort": "Thermal abort",
+      "sector_size_mismatch": "Sector size mismatch (4Kn)",
+      "completed_with_skips": "Completed (phases skipped)",
+      "phase_failed": "Phase failed",
+      "runner_timeout": "Runner timeout",
+      "api_restart": "API restarted",
+      "user_abort": "Aborted",
+      "failed": "Failed"
+    },
+    "phaseStatuses": {
+      "complete": "Complete",
+      "failed": "Failed",
+      "aborted": "Aborted",
+      "skipped": "Skipped",
+      "running": "Running",
+      "pending": "Not run"
+    },
+    "requeueBtn": "Re-queue run",
+    "requeuePrompt": "This profile is destructive. Enter the last 6 characters of the device serial to re-queue:",
+    "skippedPhasesBadge": "{{count}} skipped"
   },
   "newRun": {
     "title": "Start a new benchmark",
@@ -178,7 +220,11 @@
     "repeatHelp": "Each device × profile combination is queued this many times, round by round (every drive once, then the whole set again).",
     "launchN": "Launch {{count}} run(s)",
     "skippedTitle": "{{created}} run(s) queued, {{skipped}} combination(s) skipped:",
-    "goToRuns": "Go to runs"
+    "goToRuns": "Go to runs",
+    "compatWarningTitle": "Sector format compatibility notices ({{count}})",
+    "compatWarningItem": "{{model}} ({{serial}}) · {{format}}: logical {{logical}} B, profile {{profile}} has {{phases}}/{{total}} phase(s) below/unaligned (min {{min}} B). Runner will skip them and run the rest.",
+    "compatErrorItem": "{{model}} ({{serial}}) · {{format}}: ALL {{phases}} phase(s) of {{profile}} are incompatible with {{logical}} B logical sectors under O_DIRECT.",
+    "compatInfoItem": "{{model}} ({{serial}}) · {{format}}: logical {{logical}} B / physical {{physical}} B — {{phases}} phase(s) of {{profile}} (min {{min}} B) run normally, but sub-physical writes may incur RMW overhead."
   },
   "status_labels": {
     "queued": "Queued",

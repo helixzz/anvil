@@ -19,6 +19,7 @@ class DeviceOut(BaseModel):
     capacity_bytes: int | None
     sector_size_logical: int | None
     sector_size_physical: int | None
+    sector_format: str | None = None
     wwid: str | None
     current_device_path: str | None
     runner_id: str | None = None
@@ -50,6 +51,11 @@ class RunPhaseOut(BaseModel):
     numjobs: int
     rwmix_write_pct: int
     runtime_s: int
+    status: str | None = None
+    exit_code: int | None = None
+    error_message: str | None = None
+    stderr: str | None = None
+    fio_jobfile: str | None = None
     started_at: datetime | None
     finished_at: datetime | None
     read_iops: float | None
@@ -86,6 +92,7 @@ class RunOut(BaseModel):
     host_system: dict[str, Any] | None = None
     smart_before: dict[str, Any] | None = None
     smart_after: dict[str, Any] | None = None
+    diagnostics: dict[str, Any] | None = None
 
     class Config:
         from_attributes = True
@@ -101,6 +108,9 @@ class RunSummary(BaseModel):
     queued_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    error_message: str | None = None
+    failed_phase_name: str | None = None
+    skipped_phase_count: int = 0
 
 
 class MetricPoint(BaseModel):

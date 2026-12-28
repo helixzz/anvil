@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import ReactECharts from "echarts-for-react";
 
 import { api } from "@/api";
-import { humanBps, humanIops } from "@/lib/format";
+import { humanBps, humanBytes, humanIops } from "@/lib/format";
 import { PcieLinkCard, type PcieLinkData } from "@/components/PcieLinkCard";
 import { PhysicalLocationCard } from "@/components/PhysicalLocationCard";
 
@@ -146,6 +146,32 @@ export default function DeviceDetail() {
                 {" · "}fw: <span className="mono">{h.firmware}</span>
               </>
             )}
+            {h.capacity_bytes != null && (
+              <>
+                {" · "}{humanBytes(h.capacity_bytes)}
+              </>
+            )}
+            {h.sector_format && (
+              <>
+                {" · "}
+                <span
+                  className={`badge mono ${
+                    h.sector_format === "4Kn"
+                      ? "badge-warn"
+                      : h.sector_format === "512e"
+                        ? "badge-running"
+                        : "badge-queued"
+                  }`}
+                  title={`${h.sector_size_logical ?? "?"} B logical / ${h.sector_size_physical ?? "?"} B physical`}
+                >
+                  {h.sector_format}
+                </span>
+                {" "}
+                <span className="mono" style={{ fontSize: 11 }}>
+                  ({h.sector_size_logical ?? "?"}/{h.sector_size_physical ?? "?"} B)
+                </span>
+              </>
+            )}
           </div>
         </div>
         <Link to="/devices">← {t("common.back")}</Link>
@@ -193,15 +219,32 @@ export default function DeviceDetail() {
                       className={`badge badge-${
                         r.status === "complete"
                           ? "ok"
-                          : r.status === "failed"
+                          : r.status === "failed" || r.status === "aborted"
                             ? "err"
-                            : r.status === "running"
+                            : r.status === "running" || r.status === "preflight"
                               ? "running"
                               : "queued"
                       }`}
                     >
-                      {r.status}
+                      {t(`status_labels.${r.status}` as const, r.status)}
                     </span>
+                    {(r.status === "failed" || r.status === "aborted") && r.error_message && (
+                      <div
+                        className="dim mono"
+                        title={r.error_message}
+                        style={{
+                          fontSize: 10,
+                          marginTop: 2,
+                          maxWidth: 200,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          color: "#fca5a5",
+                        }}
+                      >
+                        {r.error_message}
+                      </div>
+                    )}
                   </td>
                   <td>{humanIops(r.best_read_iops)}</td>
                   <td>{humanIops(r.best_write_iops)}</td>

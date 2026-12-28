@@ -3,9 +3,10 @@
 [![CI](https://github.com/helixzz/anvil/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/helixzz/anvil/actions/workflows/ci.yml)
 [![Release](https://github.com/helixzz/anvil/actions/workflows/release.yml/badge.svg)](https://github.com/helixzz/anvil/actions/workflows/release.yml)
 [![Docs](https://github.com/helixzz/anvil/actions/workflows/docs.yml/badge.svg)](https://helixzz.github.io/anvil/)
-![version](https://img.shields.io/badge/version-1.7.2-orange)
+![version](https://img.shields.io/badge/version-1.15.0-orange)
 
 📚 **Full documentation**: <https://helixzz.github.io/anvil/>
+📐 **Developer & Agent rules**: Read [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) before making any changes.
 
 A web-based disk benchmark platform for lab environments. Built for engineers who
 frequently swap drives through a dedicated test bench and want to capture,
@@ -33,14 +34,21 @@ changelog lives in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Status
 
-Version **0.2.0** — beyond the initial POC. Implemented:
+Version **1.15.0** — production lab platform. Key capabilities:
 
 - Device discovery with a multi-layer system-disk guard (mounts, swap,
-  DM/LVM/MD holder walk, whole-disk-mount detection).
-- 8 benchmark profiles covering non-destructive read sweeps, an
-  ezFIO-style destructive sweep, SNIA-flavoured stability, and
-  real-world workloads (MySQL OLTP, OLAP scan, VM hosting, video
-  editing, desktop general).
+  DM/LVM/MD holder walk, whole-disk-mount detection) and sector-format
+  classification (`512n`, `512e`, `4Kn`).
+- Benchmark profiles covering non-destructive read sweeps, ezFIO-style
+  full sweeps (automatically skipping incompatible `< logical_sector` phases
+  on 4Kn drives with `NULL` metrics), SNIA-flavoured stability, endurance
+  soak, and real-world workloads.
+- Durable per-runner job queues that survive API restarts and upgrades,
+  plus one-click re-queue for failed or aborted runs.
+- In-product run diagnostics (top-of-page failure summary, thermal safety
+  bar vs 75 °C threshold, per-phase status, captured `fio` `stderr` and
+  jobfiles, HTML/JSON report diagnostics).
+- Multi-runner support over TLS + token for remote benchmark hosts.
 - FastAPI backend with WebSocket live updates and a full REST API
   (runs, devices, models, timeseries, phases, compare).
 - Privileged runner that reaches into the host's mount namespace via

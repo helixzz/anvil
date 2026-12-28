@@ -9,11 +9,18 @@ interface SeriesDef {
   valueFormat: (v: number) => string;
 }
 
+interface ThresholdLine {
+  y: number;
+  label: string;
+  color?: string;
+}
+
 interface Props {
   title: string;
   metrics: MetricPoint[];
   series: SeriesDef[];
   phases?: PhaseSummary[];
+  thresholdLines?: ThresholdLine[];
   height?: number;
   yAxisName?: string;
   yAxisFormatter?: (v: number) => string;
@@ -36,6 +43,7 @@ export function TimeseriesChart({
   metrics,
   series,
   phases,
+  thresholdLines,
   height = 280,
   yAxisName,
   yAxisFormatter,
@@ -90,16 +98,35 @@ export function TimeseriesChart({
     );
   }
 
-  const markLines = phaseBoundaries(phases).map((b, idx) => ({
-    xAxis: b.x,
-    label: {
-      formatter: b.name,
-      color: "#94a3b8",
-      fontSize: 10,
-      position: idx % 2 === 0 ? ("insideEndTop" as const) : ("insideEndBottom" as const),
-    },
-    lineStyle: { color: "#334155", type: "dashed" as const },
-  }));
+  const markLines = [
+    ...phaseBoundaries(phases).map((b, idx) => ({
+      xAxis: b.x,
+      label: {
+        formatter: b.name,
+        color: "#94a3b8",
+        fontSize: 10,
+        position: idx % 2 === 0 ? ("insideEndTop" as const) : ("insideEndBottom" as const),
+      },
+      lineStyle: { color: "#334155", type: "dashed" as const },
+    })),
+    ...(thresholdLines ?? []).map((th) => ({
+      yAxis: th.y,
+      label: {
+        formatter: th.label,
+        color: th.color ?? "#ef4444",
+        fontSize: 10,
+        position: "insideEndTop" as const,
+      },
+      lineStyle: { color: th.color ?? "#ef4444", type: "dashed" as const, width: 1.5 },
+    })),
+  ];
+  const yAxisMax =
+    thresholdLines && thresholdLines.length > 0
+      ? Math.max(
+          ...thresholdLines.map((th) => th.y + 5),
+          ...Object.values(grouped).flatMap((arr) => arr.map(([, v]) => v)),
+        )
+      : undefined;
 
   return (
     <ReactECharts
@@ -137,6 +164,7 @@ export function TimeseriesChart({
         yAxis: {
           type: "value",
           name: yAxisName,
+          max: yAxisMax,
           nameTextStyle: { color: "#94a3b8" },
           axisLine: { lineStyle: { color: "#233256" } },
           axisLabel: {
