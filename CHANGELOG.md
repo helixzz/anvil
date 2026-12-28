@@ -7,6 +7,28 @@ All notable changes to Anvil are recorded here. Versioning follows
 - **MINOR** bumps for user-visible feature additions and schema changes.
 - **PATCH** bumps for internal-only fixes and polish.
 
+## 1.16.1 — 2026-12-28
+
+### Fixed
+- **RunTelemetryChart & KPI polish** (merged from `fix/ui-visual-polish`):
+  - Added synchronized 4-grid Linked Stack + toggleable Composite Overlay mode
+    with shared crosshair, HTML-escaped tooltip, phase strip, and slider zoom;
+    also rendered the thermal-abort threshold line in Composite mode.
+  - Replaced misleading trailing-second zeros on finished runs with
+    phase-attributed peak/best KPI cards and active-phase fallback during live
+    runs.
+  - Restored semantic colors on the Dashboard Total Runs subtitle (`complete`
+    green, `failed > 0` red, `aborted` neutral) instead of coloring the whole
+    line green.
+  - Fixed `TimeseriesChart` title/Y-axis collisions and clipping,
+    `LatencyHistogramChart` undefined title, and `DeviceDetail` firmware marker
+    spacing/`barMaxWidth`.
+- **Cross-page UI/UX polish:** Compact Account Popover in sidebar footer
+  (language, theme, copyable version, sign-out), RunDetail Export dropdown and
+  aligned lifecycle timeline, non-wrapping sticky phase table, Dashboard mobile
+  stacked cards, 8-column Inventory bay grid with brand dedup, collapsible
+  AuditLog JSON, and `en` / `zh` i18n parity (657 keys).
+
 ## 1.16.0 — 2026-12-28
 
 ### Added

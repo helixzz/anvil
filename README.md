@@ -3,7 +3,7 @@
 [![CI](https://github.com/helixzz/anvil/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/helixzz/anvil/actions/workflows/ci.yml)
 [![Release](https://github.com/helixzz/anvil/actions/workflows/release.yml/badge.svg)](https://github.com/helixzz/anvil/actions/workflows/release.yml)
 [![Docs](https://github.com/helixzz/anvil/actions/workflows/docs.yml/badge.svg)](https://helixzz.github.io/anvil/)
-![version](https://img.shields.io/badge/version-1.16.0-orange)
+![version](https://img.shields.io/badge/version-1.16.1-orange)
 
 📚 **Full documentation**: <https://helixzz.github.io/anvil/>
 📐 **Developer & Agent rules**: Read [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) before making any changes.
@@ -34,7 +34,7 @@ changelog lives in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Status
 
-Version **1.16.0** — production lab platform. Key capabilities:
+Version **1.16.1** — production lab platform. Key capabilities:
 
 - Device discovery with a multi-layer system-disk guard (mounts, swap,
   DM/LVM/MD holder walk, whole-disk-mount detection) and sector-format
