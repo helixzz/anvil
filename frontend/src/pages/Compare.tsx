@@ -7,6 +7,7 @@ import ReactECharts from "echarts-for-react";
 import { api, type CrossModelCompareEntry } from "@/api";
 import { humanBps, humanIops, humanNs } from "@/lib/format";
 import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
+import { PromptDialog } from "@/components/ui";
 
 type MetricKey =
   | "read_iops"
@@ -31,7 +32,9 @@ function parseSlugsFromUrl(raw: string | null): string[] {
 }
 
 function ShareCurrentView({ disabled }: { disabled: boolean }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
 
   async function copy() {
     const url = window.location.href;
@@ -40,19 +43,33 @@ function ShareCurrentView({ disabled }: { disabled: boolean }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      window.prompt("Copy this comparison URL:", url);
+      setFallbackUrl(url);
     }
   }
 
   return (
-    <button
-      onClick={copy}
-      disabled={disabled}
-      title="Copy a shareable URL that recreates this comparison view"
-      style={{ fontSize: 12 }}
-    >
-      {copied ? "Copied!" : "Share view"}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        disabled={disabled}
+        title={t("extra.shareViewTitle")}
+        className="btn-sm"
+      >
+        {copied ? t("extra.shareViewCopied") : t("extra.shareView")}
+      </button>
+      <PromptDialog
+        open={fallbackUrl !== null}
+        title={t("extra.shareView")}
+        description={t("extra.shareViewFallback")}
+        defaultValue={fallbackUrl ?? ""}
+        readOnly
+        confirmLabel={t("extra.ok")}
+        cancelLabel={t("extra.close")}
+        onSubmit={() => setFallbackUrl(null)}
+        onCancel={() => setFallbackUrl(null)}
+      />
+    </>
   );
 }
 
@@ -273,7 +290,7 @@ export default function Compare() {
 
       {compareQ.isError && (
         <div className="banner banner-err" style={{ flexDirection: "column", gap: 4 }}>
-          <div className="banner-title">Could not load comparison</div>
+          <div className="banner-title">{t("extra.compareError")}</div>
           <div className="banner-desc">
             {String((compareQ.error as Error)?.message ?? compareQ.error)}
           </div>

@@ -3,11 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { api } from "@/api";
+import { ConfirmDialog, PromptDialog } from "@/components/ui";
 
 export function ShareButton({ runId }: { runId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
+
   const shareQ = useQuery({
     queryKey: ["run-share", runId],
     queryFn: () => api.getRunShare(runId),
@@ -18,7 +22,10 @@ export function ShareButton({ runId }: { runId: string }) {
   });
   const revokeMut = useMutation({
     mutationFn: () => api.revokeRunShare(runId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["run-share", runId] }),
+    onSuccess: () => {
+      setRevokeOpen(false);
+      qc.invalidateQueries({ queryKey: ["run-share", runId] });
+    },
   });
 
   const slug = shareQ.data?.share_slug;
@@ -33,15 +40,14 @@ export function ShareButton({ runId }: { runId: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard API unavailable (non-HTTPS origins, older browsers);
-      // fall back to a prompt so the user can still copy manually.
-      window.prompt(t("runs.shareCopyFallback"), publicUrl);
+      setFallbackUrl(publicUrl);
     }
   }
 
   if (!slug) {
     return (
       <button
+        type="button"
         onClick={() => createMut.mutate()}
         disabled={createMut.isPending}
         title={t("runs.shareHelp")}
@@ -52,26 +58,49 @@ export function ShareButton({ runId }: { runId: string }) {
   }
 
   return (
-    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
       <input
         type="text"
         readOnly
         value={publicUrl ?? ""}
-        style={{ width: 280, fontFamily: "ui-monospace, monospace", fontSize: 11 }}
+        style={{ width: 260, fontFamily: "var(--font-mono)", fontSize: 11.5 }}
         onFocus={(e) => e.currentTarget.select()}
       />
-      <button onClick={copy}>
+      <button type="button" onClick={() => void copy()}>
         {copied ? t("runs.shareCopied") : t("runs.shareCopy")}
       </button>
       <button
-        onClick={() => {
-          if (window.confirm(t("runs.shareRevokeConfirm"))) revokeMut.mutate();
-        }}
+        type="button"
+        onClick={() => setRevokeOpen(true)}
         disabled={revokeMut.isPending}
         className="btn-danger"
       >
         {t("runs.shareRevoke")}
       </button>
+
+      <ConfirmDialog
+        open={revokeOpen}
+        title={t("runs.shareRevoke")}
+        description={t("runs.shareRevokeConfirm")}
+        confirmLabel={t("runs.shareRevoke")}
+        cancelLabel={t("common.cancel")}
+        danger
+        pending={revokeMut.isPending}
+        onConfirm={() => revokeMut.mutate()}
+        onCancel={() => setRevokeOpen(false)}
+      />
+
+      <PromptDialog
+        open={fallbackUrl !== null}
+        title={t("runs.shareCopy")}
+        description={t("runs.shareCopyFallback")}
+        defaultValue={fallbackUrl ?? ""}
+        readOnly
+        confirmLabel={t("extra.ok")}
+        cancelLabel={t("extra.close")}
+        onSubmit={() => setFallbackUrl(null)}
+        onCancel={() => setFallbackUrl(null)}
+      />
     </div>
   );
 }

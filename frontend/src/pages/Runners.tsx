@@ -5,6 +5,7 @@ import dayjs from "dayjs";
 
 import { api, type RunnerOut } from "@/api";
 import { humanBytes } from "@/lib/format";
+import { ConfirmDialog, PromptDialog } from "@/components/ui";
 
 function StatusBadge({ runner }: { runner: RunnerOut }) {
   const { t } = useTranslation();
@@ -63,6 +64,10 @@ export default function Runners() {
     onError: (err: Error) => setError(err.message),
   });
 
+  const [rotateTarget, setRotateTarget] = useState<RunnerOut | null>(null);
+  const [repinTarget, setRepinTarget] = useState<RunnerOut | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RunnerOut | null>(null);
+
   const updateMut = useMutation({
     mutationFn: (p: { id: string; body: Parameters<typeof api.updateRunner>[1] }) =>
       api.updateRunner(p.id, p.body),
@@ -70,6 +75,8 @@ export default function Runners() {
       if (r.tls_fingerprint) {
         setPinned({ name: r.name, fingerprint: r.tls_fingerprint });
       }
+      setRotateTarget(null);
+      setRepinTarget(null);
       qc.invalidateQueries({ queryKey: ["runners"] });
     },
     onError: (err: Error) => setError(err.message),
@@ -77,19 +84,21 @@ export default function Runners() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api.deleteRunner(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["runners"] }),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      qc.invalidateQueries({ queryKey: ["runners"] });
+    },
     onError: (err: Error) => setError(err.message),
   });
 
   function rotateToken(r: RunnerOut) {
-    const next = window.prompt(t("runners.rotateTokenPrompt", { name: r.name }));
-    if (next == null || next.length < 16) return;
-    updateMut.mutate({ id: r.id, body: { token: next } });
+    setError(null);
+    setRotateTarget(r);
   }
 
   function repin(r: RunnerOut) {
-    if (!window.confirm(t("runners.repinConfirm", { name: r.name }))) return;
-    updateMut.mutate({ id: r.id, body: { refetch_fingerprint: true } });
+    setError(null);
+    setRepinTarget(r);
   }
 
   return (
@@ -267,12 +276,9 @@ export default function Runners() {
                         )}
                         {r.id !== "local" && (
                           <button
+                            type="button"
                             className="btn-danger"
-                            onClick={() => {
-                              if (window.confirm(t("runners.deleteConfirm", { name: r.name }))) {
-                                deleteMut.mutate(r.id);
-                              }
-                            }}
+                            onClick={() => setDeleteTarget(r)}
                             disabled={deleteMut.isPending}
                             style={{ fontSize: 12, marginLeft: 4 }}
                           >
@@ -289,6 +295,49 @@ export default function Runners() {
           </div>
         </div>
       )}
+
+      <PromptDialog
+        open={rotateTarget !== null}
+        title={t("runners.rotateToken")}
+        description={t("runners.rotateTokenPrompt", { name: rotateTarget?.name ?? "" })}
+        inputType="password"
+        minLength={16}
+        error={rotateTarget ? error : null}
+        confirmLabel={t("extra.confirmAction")}
+        cancelLabel={t("common.cancel")}
+        pending={updateMut.isPending}
+        onSubmit={(next) => {
+          if (rotateTarget) updateMut.mutate({ id: rotateTarget.id, body: { token: next } });
+        }}
+        onCancel={() => setRotateTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={repinTarget !== null}
+        title={t("runners.repin")}
+        description={t("runners.repinConfirm", { name: repinTarget?.name ?? "" })}
+        confirmLabel={t("runners.repin")}
+        cancelLabel={t("common.cancel")}
+        pending={updateMut.isPending}
+        onConfirm={() => {
+          if (repinTarget) updateMut.mutate({ id: repinTarget.id, body: { refetch_fingerprint: true } });
+        }}
+        onCancel={() => setRepinTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={t("runners.delete")}
+        description={t("runners.deleteConfirm", { name: deleteTarget?.name ?? "" })}
+        confirmLabel={t("runners.delete")}
+        cancelLabel={t("common.cancel")}
+        danger
+        pending={deleteMut.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMut.mutate(deleteTarget.id);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

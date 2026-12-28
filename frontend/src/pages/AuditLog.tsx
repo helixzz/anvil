@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import dayjs from "dayjs";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { api } from "@/api";
+import { Banner, EmptyState, PageHeader } from "@/components/ui";
 
 const PAGE_SIZE = 100;
 
@@ -48,28 +50,25 @@ export default function AuditLog() {
   }
 
   return (
-    <div className="col" style={{ gap: 20 }}>
-      <div className="topbar">
-        <div>
-          <h2>Audit log</h2>
-          <div className="dim" style={{ fontSize: 12 }}>
-            Every privileged action (login, role change, SSO config, env tune) on this Anvil instance.
-          </div>
-        </div>
-      </div>
+    <div className="col" style={{ gap: 18 }}>
+      <PageHeader
+        breadcrumb={<><span>Anvil</span><span>/</span><span>{t("nav.groupMonitor")}</span><span>/</span><span className="muted">{t("audit.title")}</span></>}
+        title={t("audit.title")}
+        subtitle={t("audit.subtitle")}
+      />
 
-      <div className="card">
+      <div className="card" style={{ padding: "12px 16px" }}>
         <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "end" }}>
           <FilterSelect
-            label="Action"
+            label={t("audit.action")}
             value={actionFilter}
             onChange={(v) => { setActionFilter(v); setBefore(null); setStack([]); }}
             options={actions}
-            placeholder="all"
+            placeholder={t("audit.allActions")}
           />
           <label className="col" style={{ gap: 4 }}>
-            <span className="dim" style={{ fontSize: 11 }}>
-              Actor
+            <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>
+              {t("audit.actor")}
             </span>
             <input
               type="text"
@@ -79,77 +78,86 @@ export default function AuditLog() {
                 setBefore(null);
                 setStack([]);
               }}
-              placeholder="e.g. admin"
-              style={{ width: 180, fontSize: 12 }}
+              placeholder={t("audit.actorPlaceholder")}
+              style={{ width: 180 }}
             />
           </label>
         </div>
       </div>
 
       {q.isLoading ? (
-        <div className="dim">{t("common.loading")}</div>
+        <div className="card dim">{t("common.loading")}</div>
       ) : q.isError ? (
-        <div className="banner banner-err">
+        <Banner
+          tone="err"
+          title={t("common.error")}
+          action={
+            <button type="button" className="btn-sm" onClick={() => void q.refetch()}>
+              {t("common.retry")}
+            </button>
+          }
+        >
           {String((q.error as Error)?.message ?? q.error)}
-        </div>
+        </Banner>
       ) : items.length === 0 ? (
-        <div className="card dim" style={{ textAlign: "center", padding: 40 }}>
-          No audit log entries match the current filter.
+        <div className="card">
+          <EmptyState title={t("audit.empty")} />
         </div>
       ) : (
-        <div className="card">
-          <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: 160 }}>Timestamp</th>
-                <th style={{ width: 140 }}>Actor</th>
-                <th style={{ width: 180 }}>Action</th>
-                <th style={{ width: 250 }}>Target</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((row) => (
-                <tr key={row.id}>
-                  <td className="dim mono" style={{ fontSize: 11 }}>
-                    {row.ts ? dayjs(row.ts).format("YYYY-MM-DD HH:mm:ss") : "—"}
-                  </td>
-                  <td className="mono" style={{ fontSize: 12 }}>
-                    {row.actor || "—"}
-                  </td>
-                  <td className="mono" style={{ fontSize: 12 }}>
-                    {row.action}
-                  </td>
-                  <td className="mono dim" style={{ fontSize: 11 }}>
-                    {row.target || "—"}
-                  </td>
-                  <td>
-                    <pre
-                      className="mono dim"
-                      style={{ fontSize: 10, maxHeight: 60, overflow: "auto", margin: 0 }}
-                    >
-                      {row.details ? JSON.stringify(row.details, null, 2) : "—"}
-                    </pre>
-                  </td>
+        <div className="card" style={{ paddingBottom: 12 }}>
+          <div className="table-scroll table-bleed">
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: 170 }}>{t("audit.timestamp")}</th>
+                  <th style={{ width: 140 }}>{t("audit.actor")}</th>
+                  <th style={{ width: 180 }}>{t("audit.action")}</th>
+                  <th style={{ width: 240 }}>{t("audit.target")}</th>
+                  <th>{t("audit.details")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {items.map((row) => (
+                  <tr key={row.id}>
+                    <td className="dim mono" style={{ fontSize: 11.5, whiteSpace: "nowrap" }}>
+                      {row.ts ? dayjs(row.ts).format("YYYY-MM-DD HH:mm:ss") : "—"}
+                    </td>
+                    <td className="mono" style={{ fontSize: 12 }}>
+                      {row.actor || "—"}
+                    </td>
+                    <td className="mono" style={{ fontSize: 12 }}>
+                      {row.action}
+                    </td>
+                    <td className="mono dim" style={{ fontSize: 11.5 }}>
+                      {row.target || "—"}
+                    </td>
+                    <td>
+                      <pre
+                        className="code-block"
+                        style={{ fontSize: 10.5, maxHeight: 68, padding: "6px 8px" }}
+                      >
+                        {row.details ? JSON.stringify(row.details, null, 2) : "—"}
+                      </pre>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          <div
-            className="row"
-            style={{ justifyContent: "space-between", marginTop: 12, fontSize: 12 }}
-          >
-            <button onClick={goPrev} disabled={stack.length === 0}>
-              ← Previous
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginTop: 12, fontSize: 12 }}>
+            <button type="button" className="btn-sm" onClick={goPrev} disabled={stack.length === 0}>
+              <ArrowLeft size={13} strokeWidth={1.75} />
+              <span>{t("common.prev")}</span>
             </button>
-            <span className="dim">
-              {items.length} of {q.data?.has_more ? "many" : items.length} entries
+            <span className="dim mono">
+              {q.data?.has_more
+                ? t("audit.entriesMore", { count: items.length })
+                : t("audit.entriesCount", { count: items.length })}
             </span>
-            <button onClick={goNext} disabled={!q.data?.has_more}>
-              Next →
+            <button type="button" className="btn-sm" onClick={goNext} disabled={!q.data?.has_more}>
+              <span>{t("common.next")}</span>
+              <ArrowRight size={13} strokeWidth={1.75} />
             </button>
           </div>
         </div>
@@ -173,14 +181,10 @@ function FilterSelect({
 }) {
   return (
     <label className="col" style={{ gap: 4 }}>
-      <span className="dim" style={{ fontSize: 11 }}>
+      <span className="dim" style={{ fontSize: 11, fontWeight: 600 }}>
         {label}
       </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        style={{ fontSize: 12 }}
-      >
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{placeholder}</option>
         {options.map((a) => (
           <option key={a} value={a}>

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import dayjs from "dayjs";
 import { api, type AnvilUser } from "@/api";
+import { ConfirmDialog } from "@/components/ui";
 
 const ROLES: AnvilUser["role"][] = ["viewer", "operator", "admin"];
 
@@ -22,6 +23,7 @@ export default function Users() {
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newRole, setNewRole] = useState<AnvilUser["role"]>("viewer");
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AnvilUser | null>(null);
 
   const createMut = useMutation({
     mutationFn: () =>
@@ -51,7 +53,10 @@ export default function Users() {
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api.adminDeleteUser(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-users"] }),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+    },
     onError: (err: Error) => setError(err.message),
   });
 
@@ -169,12 +174,9 @@ export default function Users() {
                   <td className="dim">{dayjs(u.created_at).format("YYYY-MM-DD")}</td>
                   <td>
                     <button
+                      type="button"
                       className="btn-danger"
-                      onClick={() => {
-                        if (window.confirm(t("admin.deleteConfirm", { username: u.username }))) {
-                          deleteMut.mutate(u.id);
-                        }
-                      }}
+                      onClick={() => setDeleteTarget(u)}
                     >
                       {t("admin.delete")}
                     </button>
@@ -186,6 +188,21 @@ export default function Users() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={t("admin.delete")}
+        description={t("admin.deleteConfirm", { username: deleteTarget?.username ?? "" })}
+        error={deleteTarget ? error : null}
+        confirmLabel={t("admin.delete")}
+        cancelLabel={t("common.cancel")}
+        danger
+        pending={deleteMut.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMut.mutate(deleteTarget.id);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

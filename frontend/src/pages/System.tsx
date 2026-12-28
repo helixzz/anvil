@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type EnvironmentCheck, type TuneReceipt } from "@/api";
+import { ConfirmDialog } from "@/components/ui";
 
 const STATUS_BADGE: Record<string, string> = {
   pass: "badge-ok",
@@ -29,6 +30,7 @@ export default function System() {
   const meQ = useQuery({ queryKey: ["whoami"], queryFn: api.whoami });
   const isAdmin = meQ.data?.role === "admin" || meQ.data?.is_token;
   const [lastReceipt, setLastReceipt] = useState<TuneReceipt | null>(null);
+  const [tuneConfirm, setTuneConfirm] = useState<"apply" | "revert" | null>(null);
   const preview = useQuery({
     queryKey: ["tune-preview", runnerId],
     queryFn: () => api.tunePreview(undefined, runnerId),
@@ -163,20 +165,18 @@ export default function System() {
                 </h3>
                 <div className="row" style={{ gap: 8 }}>
                   <button
+                    type="button"
                     className="btn-primary"
-                    onClick={() => {
-                      if (window.confirm(t("tune.applyConfirm"))) applyMut.mutate();
-                    }}
+                    onClick={() => setTuneConfirm("apply")}
                     disabled={applyMut.isPending}
                   >
                     {applyMut.isPending ? t("common.loading") : t("tune.applyBtn")}
                   </button>
                   <button
+                    type="button"
                     className="btn-danger"
                     disabled={!lastReceipt || revertMut.isPending}
-                    onClick={() => {
-                      if (window.confirm(t("tune.revertConfirm"))) revertMut.mutate();
-                    }}
+                    onClick={() => setTuneConfirm("revert")}
                   >
                     {revertMut.isPending ? t("common.loading") : t("tune.revertBtn")}
                   </button>
@@ -333,6 +333,23 @@ export default function System() {
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={tuneConfirm !== null}
+        title={tuneConfirm === "revert" ? t("tune.revertBtn") : t("tune.applyBtn")}
+        description={tuneConfirm === "revert" ? t("tune.revertConfirm") : t("tune.applyConfirm")}
+        confirmLabel={tuneConfirm === "revert" ? t("tune.revertBtn") : t("tune.applyBtn")}
+        cancelLabel={t("common.cancel")}
+        danger={tuneConfirm === "revert"}
+        pending={applyMut.isPending || revertMut.isPending}
+        onConfirm={() => {
+          const action = tuneConfirm;
+          setTuneConfirm(null);
+          if (action === "revert") revertMut.mutate();
+          else if (action === "apply") applyMut.mutate();
+        }}
+        onCancel={() => setTuneConfirm(null)}
+      />
     </div>
   );
 }

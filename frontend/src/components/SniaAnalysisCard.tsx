@@ -109,6 +109,7 @@ export function SniaAnalysisCard({ runId }: { runId: string }) {
       {chartOption && (
         <ReactECharts style={{ height: 260 }} option={chartOption} notMerge lazyUpdate />
       )}
+      <div className="table-scroll">
       <table style={{ marginTop: 12 }}>
         <thead>
           <tr>
@@ -120,33 +121,34 @@ export function SniaAnalysisCard({ runId }: { runId: string }) {
         </thead>
         <tbody>
           <tr>
-            <td className="mono">range (max − min)</td>
+            <td className="mono">{t("extra.sniaRange")}</td>
             <td className="mono">{ss.window_range?.toFixed(2) ?? "—"}</td>
             <td className="mono">{ss.range_limit?.toFixed(2) ?? "—"}</td>
             <td>
               <span className={`badge ${ss.range_ok ? "badge-ok" : "badge-err"}`}>
-                {ss.range_ok ? "pass" : "fail"}
+                {ss.range_ok ? t("extra.sniaPass") : t("extra.sniaFail")}
               </span>
             </td>
           </tr>
           <tr>
-            <td className="mono">slope drift across window</td>
+            <td className="mono">{t("extra.sniaSlope")}</td>
             <td className="mono">{ss.slope_across_window?.toFixed(2) ?? "—"}</td>
             <td className="mono">{ss.slope_limit?.toFixed(2) ?? "—"}</td>
             <td>
               <span className={`badge ${ss.slope_ok ? "badge-ok" : "badge-err"}`}>
-                {ss.slope_ok ? "pass" : "fail"}
+                {ss.slope_ok ? t("extra.sniaPass") : t("extra.sniaFail")}
               </span>
             </td>
           </tr>
           <tr>
-            <td className="mono dim">window mean</td>
+            <td className="mono dim">{t("extra.sniaWindowMean")}</td>
             <td className="mono">{ss.window_mean?.toFixed(0) ?? "—"}</td>
             <td className="mono dim">—</td>
-            <td className="dim">{ss.rounds_observed} rounds</td>
+            <td className="dim">{t("extra.sniaRounds", { count: ss.rounds_observed })}</td>
           </tr>
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

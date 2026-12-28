@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 
 export { AnvilLogo } from "./AnvilLogo";
@@ -212,6 +212,129 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
+    </dialog>
+  );
+}
+
+export function PromptDialog({
+  open,
+  title,
+  description,
+  placeholder,
+  defaultValue = "",
+  inputType = "text",
+  readOnly = false,
+  minLength,
+  maxLength,
+  confirmLabel,
+  cancelLabel,
+  error,
+  pending = false,
+  onSubmit,
+  onCancel,
+}: {
+  open: boolean;
+  title: ReactNode;
+  description?: ReactNode;
+  placeholder?: string;
+  defaultValue?: string;
+  inputType?: "text" | "password";
+  readOnly?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  confirmLabel: string;
+  cancelLabel: string;
+  error?: string | null;
+  pending?: boolean;
+  onSubmit: (value: string) => void;
+  onCancel: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [value, setValue] = useState(defaultValue);
+  const titleId = useId();
+  const descId = useId();
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (open) {
+      setValue(defaultValue);
+      if (!dlg.open) {
+        if (typeof dlg.showModal === "function") dlg.showModal();
+        else dlg.setAttribute("open", "");
+      }
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+        if (readOnly) inputRef.current?.select();
+      });
+    } else if (dlg.open) {
+      if (typeof dlg.close === "function") dlg.close();
+      else dlg.removeAttribute("open");
+    }
+  }, [open, defaultValue, readOnly]);
+
+  if (!open) return null;
+  const tooShort = minLength != null && value.trim().length < minLength;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="modal-dialog"
+      aria-labelledby={titleId}
+      aria-describedby={description ? descId : undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!pending) onCancel();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !pending) onCancel();
+      }}
+    >
+      <form
+        className="modal-body"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (readOnly) {
+            onCancel();
+            return;
+          }
+          if (tooShort || pending) return;
+          onSubmit(value.trim());
+        }}
+      >
+        <div id={titleId} className="modal-title">{title}</div>
+        {description && <div id={descId} className="modal-desc">{description}</div>}
+        <input
+          ref={inputRef}
+          type={inputType}
+          value={value}
+          readOnly={readOnly}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          onChange={(e) => setValue(e.target.value)}
+          onFocus={(e) => {
+            if (readOnly) e.currentTarget.select();
+          }}
+          className={readOnly ? "mono" : undefined}
+          style={{ width: "100%" }}
+        />
+        {error && (
+          <div className="banner banner-err" role="alert" style={{ padding: "8px 10px", fontSize: 12 }}>
+            <div className="banner-desc mono">{error}</div>
+          </div>
+        )}
+        <div className="modal-actions">
+          <button type="button" onClick={onCancel} disabled={pending}>
+            {cancelLabel}
+          </button>
+          {!readOnly && (
+            <button type="submit" className="btn-primary" disabled={tooShort || pending}>
+              {confirmLabel}
+            </button>
+          )}
+        </div>
+      </form>
     </dialog>
   );
 }

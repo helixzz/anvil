@@ -138,7 +138,7 @@ export default function NewRun() {
       confirm = { ...serialMap };
       const missing = selectedDevices.filter((d) => !confirm?.[d.id]);
       if (missing.length > 0) {
-        setError(`Enter serial confirmation for: ${missing.map((d) => d.serial).join(", ")}`);
+        setError(t("extra.missingSerialConfirm", { serials: missing.map((d) => d.serial).join(", ") }));
         return;
       }
     }
@@ -260,14 +260,19 @@ export default function NewRun() {
                   <div style={{ fontSize: 12, marginBottom: 6 }}>
                     {t("newRun.estimatedDuration")}:{" "}
                     <span className="mono">{formatDuration(p.estimated_duration_seconds)}</span>{" "}
-                    · <span className="mono">{p.phases.length} phases</span>
+                    · <span className="mono">{t("extra.phasesCount", { count: p.phases.length })}</span>
                   </div>
                   {selectedProfiles.length <= 2 && (
                     <div className="table-scroll">
                     <table>
                       <thead>
                         <tr>
-                          <th>Phase</th><th>Pattern</th><th>BS</th><th>QD</th><th>Jobs</th><th>Runtime</th>
+                          <th>{t("extra.phaseCol")}</th>
+                          <th>{t("extra.patternCol")}</th>
+                          <th>BS</th>
+                          <th>QD</th>
+                          <th>{t("extra.jobsCol")}</th>
+                          <th>{t("extra.runtimeCol")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -364,8 +369,9 @@ export default function NewRun() {
           {needsSerial && (
             <div className="card" style={{ background: "var(--danger-soft)", border: "1px solid var(--danger-border)" }}>
               <div style={{ marginBottom: 12, fontSize: 13 }}>
-                Destructive profile(s): {destructiveProfiles.map((p) => p.title).join(", ")}.
-                Enter the last 6 characters of each device serial:
+                {t("extra.destructivePrompt", {
+                  profiles: destructiveProfiles.map((p) => p.title).join(", "),
+                })}
               </div>
               <div className="col" style={{ gap: 6 }}>
                 {selectedDevices.map((d) => (
@@ -376,9 +382,9 @@ export default function NewRun() {
                     <input
                       value={serialMap[d.id] || ""}
                       onChange={(e) => setSerialMap((m) => ({ ...m, [d.id]: e.target.value }))}
-                      placeholder="e.g. A1B2C3"
+                      placeholder={t("extra.serialPlaceholder")}
                       maxLength={6}
-                      style={{ width: 100, fontSize: 13 }}
+                      style={{ width: 110, fontSize: 13 }}
                     />
                   </div>
                 ))}

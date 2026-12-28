@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import ReactECharts from "echarts-for-react";
 import type { PhaseSummary } from "@/api";
 import { humanBps, humanBytes, humanIops } from "@/lib/format";
@@ -38,6 +39,7 @@ export function SweepChart({
   patternFilter,
   height = 280,
 }: Props) {
+  const { t } = useTranslation();
   const filtered = phases.filter((p) => !patternFilter || patternFilter(p.pattern));
   const points: { x: number; y: number; name: string; pattern: string }[] = [];
   for (const p of filtered) {
@@ -129,7 +131,7 @@ export function SweepChart({
           xAxis: {
             type: "log",
             logBase: 2,
-            name: xAxis === "block_size" ? "Block size" : "Queue depth",
+            name: xAxis === "block_size" ? t("extra.sweepBlockSize") : t("extra.sweepQueueDepth"),
             nameTextStyle: { color: p.textDim },
             axisLine: { lineStyle: { color: p.axis } },
             axisLabel: { color: p.textDim, fontFamily: p.fontMono, formatter: xFormatter },

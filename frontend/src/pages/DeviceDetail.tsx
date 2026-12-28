@@ -199,7 +199,7 @@ export default function DeviceDetail() {
           <table>
             <thead>
               <tr>
-                <th>Run</th>
+                <th>{t("extra.runCol")}</th>
                 <th>{t("runs.profile")}</th>
                 <th>{t("runs.status")}</th>
                 <th>{t("devices.bestReadIops")}</th>

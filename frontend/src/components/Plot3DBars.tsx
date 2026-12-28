@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 interface Plot3DBarsProps {
   xLabels: string[];
@@ -58,6 +59,7 @@ function lighten(hex: string, factor: number): string {
 export default function Plot3DBars({
   xLabels, yLabels, xAxisName, yAxisName, zAxisName, devices, formatter, height = 480,
 }: Plot3DBarsProps) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(800);
   const [rotX, setRotX] = useState(ROT_X_DEG_DEFAULT);
@@ -105,12 +107,13 @@ export default function Plot3DBars({
         <span>↻ {Math.round(rotY)}°</span>
         <span>↕ {Math.round(rotX)}°</span>
         <button
+          type="button"
           onClick={() => { setRotX(ROT_X_DEG_DEFAULT); setRotY(ROT_Y_DEG_DEFAULT); }}
-          style={{ fontSize: 11, padding: "2px 8px" }}
+          className="btn-sm"
         >
-          Reset view
+          {t("plot3d.resetView")}
         </button>
-        <span className="dim" style={{ marginLeft: "auto", fontSize: 10 }}>Drag to rotate</span>
+        <span className="dim" style={{ marginLeft: "auto", fontSize: 10 }}>{t("plot3d.dragToRotate")}</span>
       </div>
       <svg
         width={width}

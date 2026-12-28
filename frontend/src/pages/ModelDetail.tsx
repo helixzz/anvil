@@ -196,8 +196,8 @@ export default function ModelDetail() {
           <table>
             <thead>
               <tr>
-                <th>Phase</th>
-                <th>Pattern</th>
+                <th>{t("extra.phaseCol")}</th>
+                <th>{t("extra.patternCol")}</th>
                 <th>BS</th>
                 <th>QD</th>
                 <th>{t("models.bestIops")}</th>
@@ -258,7 +258,7 @@ export default function ModelDetail() {
           <table>
             <thead>
               <tr>
-                <th>Run</th>
+                <th>{t("extra.runCol")}</th>
                 <th>{t("runs.profile")}</th>
                 <th>{t("runs.status")}</th>
                 <th>{t("runs.startedAt")}</th>

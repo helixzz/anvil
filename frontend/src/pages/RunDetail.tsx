@@ -8,6 +8,7 @@ import { api, getToken, type RunDiagnostics } from "@/api";
 import { humanBps, humanBytes, humanIops, humanNs } from "@/lib/format";
 import { useChartPalette } from "@/lib/chartTheme";
 import { useRunStream } from "@/hooks/useRunStream";
+import { ConfirmDialog, PromptDialog } from "@/components/ui";
 import {
   BW_FORMATTER,
   IOPS_FORMATTER,
@@ -361,10 +362,14 @@ export default function RunDetail() {
       queryClient.invalidateQueries({ queryKey: ["run", id] }),
   });
 
+  const [abortConfirmOpen, setAbortConfirmOpen] = useState(false);
+  const [requeuePromptOpen, setRequeuePromptOpen] = useState(false);
+
   const requeueMut = useMutation({
     mutationFn: (confirmSerialLast6?: string) => api.requeueRun(id, confirmSerialLast6),
     onSuccess: (created) => {
       setRequeueError(null);
+      setRequeuePromptOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
       navigate(`/runs/${created.id}`);
     },
@@ -375,9 +380,8 @@ export default function RunDetail() {
     if (!run) return;
     const profileMeta = profilesQ.data?.find((p) => p.name === run.profile_name);
     if (profileMeta?.destructive) {
-      const code = window.prompt(t("runs.requeuePrompt"));
-      if (!code) return;
-      requeueMut.mutate(code.trim());
+      setRequeueError(null);
+      setRequeuePromptOpen(true);
     } else {
       requeueMut.mutate(undefined);
     }
@@ -490,11 +494,10 @@ export default function RunDetail() {
           {!terminal && (
             <div style={{ marginTop: 8 }}>
               <button
+                type="button"
                 className="btn-danger"
                 disabled={abortMut.isPending}
-                onClick={() => {
-                  if (window.confirm(t("runs.abortConfirm"))) abortMut.mutate();
-                }}
+                onClick={() => setAbortConfirmOpen(true)}
               >
                 {abortMut.isPending ? t("common.loading") : t("runs.abortBtn")}
               </button>
@@ -502,25 +505,28 @@ export default function RunDetail() {
           )}
           <div style={{ marginTop: 8, display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
             <a
+              className="btn"
               href={`/api/runs/${encodeURIComponent(run.id)}/export.html?token=${encodeURIComponent(getToken() ?? "")}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <button>{t("runs.exportHtml")}</button>
+              {t("runs.exportHtml")}
             </a>
             <a
+              className="btn"
               href={`/api/runs/${encodeURIComponent(run.id)}/export.json?token=${encodeURIComponent(getToken() ?? "")}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <button>{t("runs.exportJson")}</button>
+              {t("runs.exportJson")}
             </a>
             <a
+              className="btn"
               href={`/api/runs/${encodeURIComponent(run.id)}/export.csv?token=${encodeURIComponent(getToken() ?? "")}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <button>{t("runs.exportCsv")}</button>
+              {t("runs.exportCsv")}
             </a>
             <ShareButton runId={run.id} />
           </div>
@@ -832,6 +838,36 @@ export default function RunDetail() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={abortConfirmOpen}
+        title={t("runs.abortBtn")}
+        description={t("runs.abortConfirm")}
+        confirmLabel={t("runs.abortBtn")}
+        cancelLabel={t("common.cancel")}
+        danger
+        pending={abortMut.isPending}
+        onConfirm={() => {
+          abortMut.mutate();
+          setAbortConfirmOpen(false);
+        }}
+        onCancel={() => setAbortConfirmOpen(false)}
+      />
+
+      <PromptDialog
+        open={requeuePromptOpen}
+        title={t("runs.requeueBtn")}
+        description={t("runs.requeuePrompt")}
+        placeholder={t("extra.serialPlaceholder")}
+        maxLength={6}
+        minLength={6}
+        error={requeueError}
+        confirmLabel={t("runs.requeueBtn")}
+        cancelLabel={t("common.cancel")}
+        pending={requeueMut.isPending}
+        onSubmit={(code) => requeueMut.mutate(code)}
+        onCancel={() => setRequeuePromptOpen(false)}
+      />
     </div>
   );
 }

@@ -1,44 +1,44 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { api, type Device } from "@/api";
+import { EmptyState, PageHeader } from "@/components/ui";
 
 export default function Inventory() {
+  const { t } = useTranslation();
   const q = useQuery({ queryKey: ["devices"], queryFn: api.listDevices });
 
   const grouped = useMemo(() => {
     const chassis: Record<string, Device[]> = {};
     for (const d of q.data ?? []) {
       const loc = d.physical_location;
-      const key = loc?.chassis || "Unassigned";
+      const key = loc?.chassis || t("inventory.unassigned");
       if (!chassis[key]) chassis[key] = [];
       chassis[key].push(d);
     }
     return chassis;
-  }, [q.data]);
-
-  if (q.isLoading) return <div className="dim">Loading…</div>;
+  }, [q.data, t]);
 
   return (
-    <div className="col" style={{ gap: 20 }}>
-      <div className="topbar">
-        <div>
-          <h2>Inventory</h2>
-          <div className="dim" style={{ fontSize: 12 }}>
-            Physical layout of every device. Edit location from Device Detail.
-          </div>
-        </div>
-      </div>
+    <div className="col" style={{ gap: 18 }}>
+      <PageHeader
+        breadcrumb={<><span>Anvil</span><span>/</span><span>{t("nav.groupInventory")}</span><span>/</span><span className="muted">{t("inventory.title")}</span></>}
+        title={t("inventory.title")}
+        subtitle={t("inventory.subtitle")}
+      />
 
-      {Object.keys(grouped).length === 0 ? (
-        <div className="card dim" style={{ textAlign: "center", padding: 40 }}>
-          No devices have a physical location assigned. Go to a device and set its chassis/bay to populate this view.
+      {q.isLoading ? (
+        <div className="card dim">{t("common.loading")}</div>
+      ) : Object.keys(grouped).length === 0 ? (
+        <div className="card">
+          <EmptyState title={t("inventory.empty")} />
         </div>
       ) : (
         Object.entries(grouped).map(([chassisName, devices]) => (
           <div key={chassisName} className="card">
-            <h3>{chassisName} ({devices.length} drives)</h3>
+            <h3>{t("inventory.chassisHeading", { name: chassisName, count: devices.length })}</h3>
             <BayGrid devices={devices} />
           </div>
         ))
@@ -48,6 +48,7 @@ export default function Inventory() {
 }
 
 function BayGrid({ devices }: { devices: Device[] }) {
+  const { t } = useTranslation();
   const bays = useMemo(() => {
     const map = new Map<string, Device>();
     for (const d of devices) {
@@ -68,33 +69,36 @@ function BayGrid({ devices }: { devices: Device[] }) {
   return (
     <div>
       <div className="table-scroll">
-      <table style={{ width: "auto" }}>
-        <tbody>
-          {bays.map((row, ri) => (
-            <tr key={ri}>
-              {row.map((d, ci) => (
-                <td key={ci} style={{ padding: 4, border: "1px solid var(--border)", minWidth: 100, verticalAlign: "top" }}>
-                  {d ? (
-                    <Link to={`/devices/${d.id}`} style={{ textDecoration: "none" }}>
-                      <div className="mono" style={{ fontSize: 11, fontWeight: 600 }}>{d.brand} {d.model}</div>
-                      <div className="dim mono" style={{ fontSize: 10 }}>{d.serial}</div>
-                      <div className="dim" style={{ fontSize: 10 }}>{d.protocol}</div>
-                    </Link>
-                  ) : (
-                    <div className="dim" style={{ fontSize: 11, textAlign: "center", padding: "12px 0" }}>
-                      {ri * 8 + ci + 1}
-                    </div>
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        <table style={{ width: "auto" }}>
+          <tbody>
+            {bays.map((row, ri) => (
+              <tr key={ri}>
+                {row.map((d, ci) => (
+                  <td key={ci} style={{ padding: 6, border: "1px solid var(--border)", minWidth: 110, verticalAlign: "top" }}>
+                    {d ? (
+                      <Link to={`/devices/${d.id}`} style={{ textDecoration: "none" }}>
+                        <div className="mono" style={{ fontSize: 11, fontWeight: 600 }}>{d.brand} {d.model}</div>
+                        <div className="dim mono" style={{ fontSize: 10 }}>{d.serial}</div>
+                        <div className="dim" style={{ fontSize: 10 }}>{d.protocol}</div>
+                      </Link>
+                    ) : (
+                      <div className="dim mono" style={{ fontSize: 11, textAlign: "center", padding: "12px 0" }}>
+                        {ri * 8 + ci + 1}
+                      </div>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {unassigned.length > 0 && (
-        <div className="dim" style={{ marginTop: 8, fontSize: 11 }}>
-          {unassigned.length} drive(s) without bay assignment: {unassigned.map((d) => d.serial).join(", ")}
+        <div className="dim mono" style={{ marginTop: 8, fontSize: 11 }}>
+          {t("inventory.noBay", {
+            count: unassigned.length,
+            serials: unassigned.map((d) => d.serial).join(", "),
+          })}
         </div>
       )}
     </div>

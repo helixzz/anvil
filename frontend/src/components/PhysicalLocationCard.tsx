@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { api, type Device } from "@/api";
 
 export function PhysicalLocationCard({ deviceId }: { deviceId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["device", deviceId],
@@ -42,37 +44,39 @@ export function PhysicalLocationCard({ deviceId }: { deviceId: string }) {
 
   return (
     <div className="card">
-      <h3>Physical location</h3>
+      <h3>{t("location.title")}</h3>
       <div className="dim" style={{ fontSize: 12, marginBottom: 12 }}>
-        Where to find this drive in the rack. Editable by operators.
+        {t("location.subtitle")}
       </div>
       {pcieBdf && (
         <div style={{ marginBottom: 12, fontSize: 12 }}>
-          <span className="dim">PCIe address (auto-detected): </span>
+          <span className="dim">{t("location.pcieAuto")} </span>
           <span className="mono">{pcieBdf}</span>
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
-        <LabeledInput label="Chassis" value={chassis} onChange={setChassis} placeholder="rack-A" />
-        <LabeledInput label="Bay" value={bay} onChange={setBay} placeholder="3" />
-        <LabeledInput label="Tray" value={tray} onChange={setTray} placeholder="front-2" />
-        <LabeledInput label="Port" value={port} onChange={setPort} placeholder="J1" />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
+        <LabeledInput label={t("location.chassis")} value={chassis} onChange={setChassis} placeholder="rack-A" />
+        <LabeledInput label={t("location.bay")} value={bay} onChange={setBay} placeholder="3" />
+        <LabeledInput label={t("location.tray")} value={tray} onChange={setTray} placeholder="front-2" />
+        <LabeledInput label={t("location.port")} value={port} onChange={setPort} placeholder="J1" />
       </div>
       <div style={{ marginTop: 8 }}>
-        <label style={{ display: "block", fontSize: 11, color: "var(--fg-dim)", marginBottom: 4 }}>Notes</label>
+        <label style={{ display: "block", fontSize: 11, color: "var(--fg-dim)", marginBottom: 4 }}>
+          {t("location.notes")}
+        </label>
         <input
           type="text"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="e.g. back of machine, top row"
+          placeholder={t("location.notesPlaceholder")}
           style={{ width: "100%", fontSize: 13 }}
         />
       </div>
       <div style={{ marginTop: 12, display: "flex", gap: 8, alignItems: "center" }}>
-        <button onClick={() => save.mutate()} disabled={save.isPending}>
-          {save.isPending ? "Saving…" : "Save location"}
+        <button type="button" onClick={() => save.mutate()} disabled={save.isPending}>
+          {save.isPending ? t("location.saving") : t("location.save")}
         </button>
-        {save.isSuccess && <span className="tone-ok" style={{ fontSize: 12 }}>Saved</span>}
+        {save.isSuccess && <span className="tone-ok" style={{ fontSize: 12 }}>{t("location.saved")}</span>}
         {save.isError && (
           <span className="tone-err" style={{ fontSize: 12 }}>
             {(save.error as Error).message}

@@ -573,8 +573,8 @@ export default function App() {
             )}
 
             <div className="version-row">
-              <span title="API version">api {statusQuery.data?.version ?? "—"}</span>
-              <span title="Web UI version">web {__ANVIL_WEB_VERSION__}</span>
+              <span title={t("extra.apiVersionTitle")}>api {statusQuery.data?.version ?? "—"}</span>
+              <span title={t("extra.webVersionTitle")}>web {__ANVIL_WEB_VERSION__}</span>
             </div>
           </div>
 
