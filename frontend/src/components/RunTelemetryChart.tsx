@@ -417,6 +417,24 @@ export function RunTelemetryChart({ metrics, phases, thermalThreshold }: Props) 
           itemStyle: { color: palette.err },
           lineStyle: { width: 2, color: palette.err },
           data: parsed.series.temperature_c,
+          markLine: {
+            silent: true,
+            symbol: "none",
+            data: [
+              ...(idx === 0 ? boundaryLines : []),
+              {
+                yAxis: thermalThreshold,
+                lineStyle: { color: palette.err, type: "dashed" as const, width: 1.2 },
+                label: {
+                  formatter: t("telemetry.thermalLimit", { temp: thermalThreshold }),
+                  color: palette.err,
+                  fontSize: 10,
+                  fontFamily: palette.fontSans,
+                  position: "insideStartTop" as const,
+                },
+              },
+            ],
+          },
         });
       }
     });
@@ -468,7 +486,7 @@ export function RunTelemetryChart({ metrics, phases, thermalThreshold }: Props) 
       yAxis: yAxes,
       series: seriesList,
     };
-  }, [activeGroups, parsed, palette, t, iopsScale, bwScale, latScale, boundaryLines]);
+  }, [activeGroups, parsed, palette, t, iopsScale, bwScale, latScale, boundaryLines, thermalThreshold]);
 
   const spanTotal = parsed.maxT - parsed.minT;
 

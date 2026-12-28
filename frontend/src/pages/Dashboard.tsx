@@ -185,11 +185,17 @@ export default function Dashboard() {
           sub={
             fleet.data ? (
               <span>
-                <span className="tone-ok nowrap">{t("polish.fleetRunsSummary", {
-                  ok: fleet.data.complete_runs,
-                  fail: fleet.data.failed_runs,
-                  aborted: fleet.data.aborted_runs,
-                })}</span>
+                <span className="tone-ok nowrap">
+                  {fleet.data.complete_runs} {t("status_labels.complete")}
+                </span>
+                {" · "}
+                <span className={fleet.data.failed_runs > 0 ? "tone-err nowrap" : "nowrap"}>
+                  {fleet.data.failed_runs} {t("status_labels.failed")}
+                </span>
+                {" · "}
+                <span className="nowrap">
+                  {fleet.data.aborted_runs} {t("status_labels.aborted")}
+                </span>
               </span>
             ) : undefined
           }
