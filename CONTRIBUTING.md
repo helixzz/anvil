@@ -8,9 +8,17 @@ also read [`AGENTS.md`](AGENTS.md).
 
 ## 1. Development standards
 
+### Roles & Multi-Agent Workflow
+- **Developer Agents / Contributors**:
+  - Work on short-lived branches (`feat/...`, `fix/...`, `docs/...`, `chore/...`) or separate git worktrees; never push or commit directly to `main`.
+  - Leave version numbers, `CHANGELOG.md` release sections, `README.md` badge, git tags, and production deployments untouched.
+  - Before handing off, run the local checks in Section 2 and summarize: (a) user-visible changes, (b) verification results, (c) whether `runner/` or `backend/alembic/` changed, (d) `en`/`zh` i18n status.
+- **Integration & Release Lead (single owner)**:
+  - Reviews and integrates branches into `main`, resolving conflicts and ensuring a single linear Alembic migration head.
+  - Owns SemVer bumps (all 7 locations), `CHANGELOG.md`, `vX.Y.Z` tagging, CI verification, and production deployments across all hosts.
+
 ### Branching & Commits
 - Default branch: `main`. Keep `main` always green and deployable.
-- Feature / fix work should happen on short-lived branches (`feat/...`, `fix/...`, `docs/...`, `chore/...`) or clean atomic commits when integrating directly.
 - Commit style:
   - Release commits: `X.Y.Z: concise summary` (matches repo history, e.g. `1.14.0: in-product run diagnostics, 4Kn/512e/512n support, queue hardening`)
   - Regular commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `ci:`, `chore:`

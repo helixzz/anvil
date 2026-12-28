@@ -7,6 +7,30 @@ All notable changes to Anvil are recorded here. Versioning follows
 - **MINOR** bumps for user-visible feature additions and schema changes.
 - **PATCH** bumps for internal-only fixes and polish.
 
+## 1.16.0 — 2026-12-28
+
+### Added
+- **Foundry Lab VI frontend rebuild** (integrated from `d54fc7f`):
+  - Design tokens (`frontend/src/styles/tokens.css`), `frontend/VI.md`, and
+    redesigned anvil logo/favicon.
+  - System-aware theme switcher (`auto` / `dark` / `light`) with pre-paint
+    init script and theme-synced ECharts palettes (`src/lib/chartTheme.ts`).
+  - Self-hosted `@fontsource` fonts (IBM Plex Sans/Mono + Noto Sans SC) and
+    `lucide-react` icons.
+  - Fixed `100dvh` AppShell with collapsible scrolling sidebar, accessible
+    mobile drawer, split TokenGate sign-in view, native `<dialog>`
+    `ConfirmDialog`, and `.table-scroll` wrappers on wide tables.
+- **Explicit multi-agent collaboration & release-lead rules** in `AGENTS.md`,
+  `CLAUDE.md`, and `CONTRIBUTING.md`.
+
+### Changed
+- Luminance-aware heatmap labels, HTML-escaped ECharts tooltips, WCAG AA
+  contrast fixes on light primary buttons, and error/retry/offset/selection
+  hardening on Runs and Dashboard. Full `en` / `zh` i18n parity (583 keys).
+- All 1.15.0 diagnostics, `4Kn`/`512e`/`512n` sector-format badges/filters,
+  phase-skip notices, temperature threshold line, and re-queue button verified
+  preserved without regressions.
+
 ## 1.15.0 — 2026-12-28
 
 ### Added
