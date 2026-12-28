@@ -47,21 +47,31 @@ export default function Inventory() {
   );
 }
 
+function dedupModelName(brand: string | null | undefined, model: string | null | undefined): string {
+  const b = (brand ?? "").trim();
+  const m = (model ?? "").trim();
+  if (!b) return m;
+  if (m.toLowerCase().startsWith(b.toLowerCase())) return m;
+  return `${b} ${m}`;
+}
+
 function BayGrid({ devices }: { devices: Device[] }) {
   const { t } = useTranslation();
-  const bays = useMemo(() => {
-    const map = new Map<string, Device>();
+  const slots = useMemo(() => {
+    const map = new Map<number, Device>();
+    let maxSlot = 8;
     for (const d of devices) {
-      const bay = d.physical_location?.bay;
-      if (bay) map.set(String(bay), d);
+      const bayNum = Number(d.physical_location?.bay);
+      if (!Number.isNaN(bayNum) && bayNum >= 1) {
+        map.set(bayNum, d);
+        if (bayNum > maxSlot) maxSlot = bayNum;
+      }
     }
-    const max = Math.max(1, ...Array.from(map.keys()).map(Number).filter((n) => !isNaN(n)));
-    const rows: (Device | null)[][] = [];
-    const cols = 8;
-    for (let i = 0; i < max; i += cols) {
-      rows.push(Array.from({ length: cols }, (_, j) => map.get(String(i + j + 1)) || null));
-    }
-    return rows;
+    const totalSlots = Math.ceil(maxSlot / 8) * 8;
+    return Array.from({ length: totalSlots }, (_, idx) => ({
+      num: idx + 1,
+      device: map.get(idx + 1) ?? null,
+    }));
   }, [devices]);
 
   const unassigned = devices.filter((d) => !d.physical_location?.bay);
@@ -69,32 +79,30 @@ function BayGrid({ devices }: { devices: Device[] }) {
   return (
     <div>
       <div className="table-scroll">
-        <table style={{ width: "auto" }}>
-          <tbody>
-            {bays.map((row, ri) => (
-              <tr key={ri}>
-                {row.map((d, ci) => (
-                  <td key={ci} style={{ padding: 6, border: "1px solid var(--border)", minWidth: 110, verticalAlign: "top" }}>
-                    {d ? (
-                      <Link to={`/devices/${d.id}`} style={{ textDecoration: "none" }}>
-                        <div className="mono" style={{ fontSize: 11, fontWeight: 600 }}>{d.brand} {d.model}</div>
-                        <div className="dim mono" style={{ fontSize: 10 }}>{d.serial}</div>
-                        <div className="dim" style={{ fontSize: 10 }}>{d.protocol}</div>
-                      </Link>
-                    ) : (
-                      <div className="dim mono" style={{ fontSize: 11, textAlign: "center", padding: "12px 0" }}>
-                        {ri * 8 + ci + 1}
-                      </div>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="bay-grid">
+          {slots.map(({ num, device: d }) =>
+            d ? (
+              <Link
+                key={num}
+                to={`/devices/${encodeURIComponent(d.id)}`}
+                className="bay-slot is-occupied"
+                title={`${dedupModelName(d.brand, d.model)} · ${d.serial}`}
+              >
+                <span className="bay-slot-num">#{num}</span>
+                <span className="bay-slot-model">{dedupModelName(d.brand, d.model)}</span>
+                <span className="bay-slot-sn">{d.serial}</span>
+                <span className="dim" style={{ fontSize: 10 }}>{d.protocol}</span>
+              </Link>
+            ) : (
+              <div key={num} className="bay-slot">
+                <span className="bay-slot-num">#{num}</span>
+              </div>
+            ),
+          )}
+        </div>
       </div>
       {unassigned.length > 0 && (
-        <div className="dim mono" style={{ marginTop: 8, fontSize: 11 }}>
+        <div className="dim mono" style={{ marginTop: 10, fontSize: 11 }}>
           {t("inventory.noBay", {
             count: unassigned.length,
             serials: unassigned.map((d) => d.serial).join(", "),

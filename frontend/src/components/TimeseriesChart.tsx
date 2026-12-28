@@ -46,7 +46,6 @@ export function TimeseriesChart({
   phases,
   thresholdLines,
   height = 280,
-  yAxisName,
   yAxisFormatter,
   tooltipFormatter,
 }: Props) {
@@ -62,27 +61,17 @@ export function TimeseriesChart({
     grouped[key].sort((a, b) => a[0] - b[0]);
   }
 
-  const totalPoints = Object.values(grouped).reduce(
-    (acc, arr) => acc + arr.length,
-    0,
-  );
+  const totalPoints = Object.values(grouped).reduce((acc, arr) => acc + arr.length, 0);
 
   if (totalPoints === 0) {
     return (
-      <div style={{ height }}>
-        <div
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: "var(--fg)",
-            marginBottom: 6,
-          }}
-        >
+      <div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: "var(--fg)", marginBottom: 8 }}>
           {title}
         </div>
         <div
           style={{
-            height: height - 24,
+            height: height - 30,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -101,16 +90,12 @@ export function TimeseriesChart({
     );
   }
 
+  const bounds = phaseBoundaries(phases);
   const markLines = [
-    ...phaseBoundaries(phases).map((b, idx) => ({
+    ...bounds.slice(1).map((b) => ({
       xAxis: b.x,
-      label: {
-        formatter: b.name,
-        color: palette.textDim,
-        fontSize: 10,
-        position: idx % 2 === 0 ? ("insideEndTop" as const) : ("insideEndBottom" as const),
-      },
-      lineStyle: { color: palette.axis, type: "dashed" as const },
+      label: { show: false },
+      lineStyle: { color: palette.axis, type: "dashed" as const, opacity: 0.45 },
     })),
     ...(thresholdLines ?? []).map((th) => ({
       yAxis: th.y,
@@ -118,11 +103,12 @@ export function TimeseriesChart({
         formatter: th.label,
         color: th.color ?? palette.err,
         fontSize: 10,
-        position: "insideEndTop" as const,
+        position: "insideStartTop" as const,
       },
       lineStyle: { color: th.color ?? palette.err, type: "dashed" as const, width: 1.5 },
     })),
   ];
+
   const yAxisMax =
     thresholdLines && thresholdLines.length > 0
       ? Math.max(
@@ -132,70 +118,72 @@ export function TimeseriesChart({
       : undefined;
 
   return (
-    <ReactECharts
-      style={{ height, width: "100%" }}
-      notMerge
-      lazyUpdate
-      option={{
-        animation: false,
-        textStyle: { fontFamily: palette.fontSans },
-        grid: { top: 44, right: 24, bottom: 40, left: 70 },
-        title: {
-          text: `${title}  ·  ${totalPoints} pts`,
-          left: 8,
-          top: 4,
-          textStyle: { color: palette.text, fontSize: 13, fontWeight: 600, fontFamily: palette.fontSans },
-        },
-        tooltip: {
-          trigger: "axis",
-          ...chartTooltipStyle(palette),
-          valueFormatter: tooltipFormatter ?? ((v: number) => v.toFixed(2)),
-        },
-        legend: {
-          data: series.map((s) => s.name),
-          textStyle: { color: palette.textDim },
-          top: 24,
-          right: 10,
-        },
-        xAxis: {
-          type: "time",
-          axisLine: { lineStyle: { color: palette.axis } },
-          axisLabel: { color: palette.textDim, fontFamily: palette.fontMono, fontSize: 10.5 },
-        },
-        yAxis: {
-          type: "value",
-          name: yAxisName,
-          max: yAxisMax,
-          nameTextStyle: { color: palette.textDim },
-          axisLine: { lineStyle: { color: palette.axis } },
-          axisLabel: {
-            color: palette.textDim,
-            fontFamily: palette.fontMono,
-            fontSize: 10.5,
-            formatter: yAxisFormatter ?? ((v: number) => v.toString()),
+    <div>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--fg)" }}>{title}</span>
+        <span className="mono dim" style={{ fontSize: 11 }}>{totalPoints} pts</span>
+      </div>
+      <ReactECharts
+        style={{ height, width: "100%" }}
+        notMerge
+        lazyUpdate
+        option={{
+          animation: false,
+          textStyle: { fontFamily: palette.fontSans },
+          grid: { top: 32, right: 20, bottom: 24, left: 16, containLabel: true },
+          tooltip: {
+            trigger: "axis",
+            confine: true,
+            ...chartTooltipStyle(palette),
+            valueFormatter: tooltipFormatter ?? ((v: number) => v.toFixed(2)),
           },
-          splitLine: { lineStyle: { color: palette.grid } },
-        },
-        series: series.map((s) => ({
-          name: s.name,
-          type: "line",
-          showSymbol: false,
-          smooth: false,
-          connectNulls: false,
-          lineStyle: { width: 2, color: s.color },
-          areaStyle: { opacity: 0.15, color: s.color },
-          data: grouped[s.key],
-          markLine:
-            markLines.length > 0
-              ? {
-                  silent: true,
-                  symbol: "none",
-                  data: markLines,
-                }
-              : undefined,
-        })),
-      }}
-    />
+          legend: {
+            data: series.map((s) => s.name),
+            textStyle: { color: palette.textDim, fontSize: 11.5 },
+            top: 2,
+            right: 4,
+          },
+          xAxis: {
+            type: "time",
+            axisLine: { lineStyle: { color: palette.axis } },
+            axisLabel: { color: palette.textDim, fontFamily: palette.fontMono, fontSize: 10.5, hideOverlap: true },
+          },
+          yAxis: {
+            type: "value",
+            max: yAxisMax,
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: {
+              color: palette.textDim,
+              fontFamily: palette.fontMono,
+              fontSize: 10.5,
+              margin: 10,
+              formatter: yAxisFormatter ?? ((v: number) => v.toString()),
+            },
+            splitLine: { lineStyle: { color: palette.grid } },
+          },
+          series: series.map((s) => ({
+            name: s.name,
+            type: "line",
+            showSymbol: false,
+            smooth: false,
+            connectNulls: false,
+            itemStyle: { color: s.color },
+            lineStyle: { width: 2, color: s.color },
+            areaStyle: { opacity: 0.1, color: s.color },
+            data: grouped[s.key],
+            markLine:
+              markLines.length > 0
+                ? {
+                    silent: true,
+                    symbol: "none",
+                    data: markLines,
+                  }
+                : undefined,
+          })),
+        }}
+      />
+    </div>
   );
 }
 

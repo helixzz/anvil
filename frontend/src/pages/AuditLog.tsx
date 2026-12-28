@@ -15,6 +15,16 @@ export default function AuditLog() {
   const [actionFilter, setActionFilter] = useState<string>("");
   const [actorFilter, setActorFilter] = useState<string>("");
   const [stack, setStack] = useState<string[]>([]);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  function toggleExpand(id: string) {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   const q = useQuery({
     queryKey: ["audit-log", before, actionFilter, actorFilter],
@@ -132,12 +142,39 @@ export default function AuditLog() {
                       {row.target || "—"}
                     </td>
                     <td>
-                      <pre
-                        className="code-block"
-                        style={{ fontSize: 10.5, maxHeight: 68, padding: "6px 8px" }}
-                      >
-                        {row.details ? JSON.stringify(row.details, null, 2) : "—"}
-                      </pre>
+                      {row.details ? (
+                        <div className="col" style={{ gap: 4 }}>
+                          <div className="row" style={{ alignItems: "center", gap: 8, flexWrap: "nowrap" }}>
+                            <span
+                              className="mono dim"
+                              style={{
+                                fontSize: 11,
+                                maxWidth: 360,
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {JSON.stringify(row.details)}
+                            </span>
+                            <button
+                              type="button"
+                              className="btn-ghost btn-sm"
+                              style={{ padding: "2px 6px", fontSize: 11 }}
+                              onClick={() => toggleExpand(String(row.id))}
+                            >
+                              {expandedIds.has(String(row.id)) ? t("polish.collapseJson") : t("polish.expandJson")}
+                            </button>
+                          </div>
+                          {expandedIds.has(String(row.id)) && (
+                            <pre className="code-block" style={{ fontSize: 10.5, maxHeight: 220, padding: "8px 10px" }}>
+                              {JSON.stringify(row.details, null, 2)}
+                            </pre>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="dim">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}

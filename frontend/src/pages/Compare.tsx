@@ -7,7 +7,7 @@ import ReactECharts from "echarts-for-react";
 import { api, type CrossModelCompareEntry } from "@/api";
 import { humanBps, humanIops, humanNs } from "@/lib/format";
 import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
-import { PromptDialog } from "@/components/ui";
+import { EmptyState, PromptDialog } from "@/components/ui";
 
 type MetricKey =
   | "read_iops"
@@ -226,17 +226,16 @@ export default function Compare() {
               return (
                 <button
                   key={m.slug}
+                  type="button"
                   onClick={() => !disabled && toggleSlug(m.slug)}
-                  className={active ? "btn-primary" : ""}
+                  className={`choice-chip${active ? " is-selected" : ""}`}
+                  aria-pressed={active}
                   disabled={disabled}
                   title={disabled ? t("compare.noRuns") : undefined}
-                  style={{ fontSize: 12 }}
                 >
-                  <span style={{ fontWeight: 600 }}>{m.brand}</span>{" "}
-                  <span className="mono">{m.model}</span>{" "}
-                  <span className="dim" style={{ fontSize: 10 }}>
-                    ({m.run_count})
-                  </span>
+                  <span style={{ fontWeight: 600 }}>{m.brand}</span>
+                  <span className="mono">{m.model}</span>
+                  <span className="choice-chip-count">{m.run_count}</span>
                 </button>
               );
             })}
@@ -285,6 +284,15 @@ export default function Compare() {
               </select>
             </div>
           </div>
+        </div>
+      )}
+
+      {selected.length >= 2 && !commonPhasesQ.isLoading && commonPhases.length === 0 && (
+        <div className="card">
+          <EmptyState
+            title={t("polish.noCommonPhasesTitle")}
+            description={t("polish.noCommonPhasesDesc")}
+          />
         </div>
       )}
 

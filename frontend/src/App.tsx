@@ -7,6 +7,9 @@ import {
   BarChart3,
   Box,
   CalendarClock,
+  Check,
+  ChevronsUpDown,
+  Copy,
   FileText,
   HardDrive,
   Languages,
@@ -164,7 +167,10 @@ function TokenGate({ onAuth }: { onAuth: () => void }) {
           <div className="auth-brand-top">
             <AnvilLogo size={38} />
             <div>
-              <div className="auth-brand-title">{t("app.name")}</div>
+              <div className="row" style={{ alignItems: "center", gap: 8 }}>
+                <span className="auth-brand-title">{t("app.name")}</span>
+                <span className="badge" style={{ fontSize: 10 }}>v{__ANVIL_WEB_VERSION__}</span>
+              </div>
               <div className="auth-brand-sub">{t("app.tagline")}</div>
             </div>
           </div>
@@ -175,7 +181,6 @@ function TokenGate({ onAuth }: { onAuth: () => void }) {
               <span className="badge">SNIA PTS</span>
               <span className="badge">512n / 512e / 4Kn</span>
               <span className="badge">Multi-Runner</span>
-              <span className="badge accent">v{__ANVIL_WEB_VERSION__}</span>
             </div>
           </div>
         </div>
@@ -183,7 +188,6 @@ function TokenGate({ onAuth }: { onAuth: () => void }) {
         <div className="auth-form-panel">
           <div className="auth-form-head">
             <h2>{t("auth.title")}</h2>
-            {ssoEnabled && <span className="badge badge-accent">SSO</span>}
           </div>
 
           {ssoEnabled && mode === "sso" && (
@@ -280,6 +284,185 @@ function TokenGate({ onAuth }: { onAuth: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function AccountPopover({
+  username,
+  role,
+  initials,
+  apiVersion,
+  onSignOut,
+}: {
+  username: string;
+  role: string;
+  initials: string;
+  apiVersion?: string;
+  onSignOut: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { preference, setPreference } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [copiedVer, setCopiedVer] = useState(false);
+  const [pos, setPos] = useState<{ left: number; bottom: number }>({ left: 12, bottom: 72 });
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popRef = useRef<HTMLDivElement | null>(null);
+  const isZh = i18n.language?.startsWith("zh");
+
+  function toggle() {
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      setPos({
+        left: Math.min(window.innerWidth - 260, Math.max(8, rect.left)),
+        bottom: Math.max(8, window.innerHeight - rect.top + 8),
+      });
+    }
+    setOpen((v) => !v);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || popRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const versionText =
+    apiVersion && apiVersion !== __ANVIL_WEB_VERSION__
+      ? t("account.apiWebVersion", { api: apiVersion, web: __ANVIL_WEB_VERSION__ })
+      : `v${__ANVIL_WEB_VERSION__}`;
+
+  async function copyVersion() {
+    const detail = `Anvil API ${apiVersion ?? "unknown"} / Web ${__ANVIL_WEB_VERSION__}`;
+    try {
+      await navigator.clipboard.writeText(detail);
+      setCopiedVer(true);
+      setTimeout(() => setCopiedVer(false), 1500);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  }
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="account-trigger"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={t("account.menu")}
+        title={`${username} (${role})`}
+      >
+        <div className="user-avatar">{initials}</div>
+        <div className="account-trigger-meta">
+          <span className="user-name">{username}</span>
+          <span className="user-role">{role}</span>
+        </div>
+        <ChevronsUpDown size={14} strokeWidth={1.75} className="dim account-trigger-caret" />
+      </button>
+
+      {open && (
+        <div
+          ref={popRef}
+          className="account-popover"
+          role="menu"
+          style={{ left: pos.left, bottom: pos.bottom }}
+        >
+          <div className="account-popover-head">
+            <div className="user-name" style={{ fontSize: 13 }}>{username}</div>
+            <div className="user-role">{role}</div>
+          </div>
+
+          <div className="account-popover-section">
+            <div className="account-popover-label">
+              <Languages size={12} strokeWidth={1.75} />
+              <span>{t("account.language")}</span>
+            </div>
+            <div className="segmented" style={{ width: "100%" }}>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                aria-pressed={isZh}
+                onClick={() => void i18n.changeLanguage("zh")}
+              >
+                中文
+              </button>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                aria-pressed={!isZh}
+                onClick={() => void i18n.changeLanguage("en")}
+              >
+                English
+              </button>
+            </div>
+          </div>
+
+          <div className="account-popover-section">
+            <div className="account-popover-label">
+              <Monitor size={12} strokeWidth={1.75} />
+              <span>{t("account.theme")}</span>
+            </div>
+            <div className="segmented" style={{ width: "100%" }}>
+              {(["dark", "light", "auto"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  style={{ flex: 1, padding: "4px 6px", fontSize: 11.5 }}
+                  aria-pressed={preference === mode}
+                  onClick={() => setPreference(mode)}
+                >
+                  {t(`theme.${mode}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="account-popover-sep" />
+
+          <button
+            type="button"
+            className="account-popover-item"
+            style={{ justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: 11.5 }}
+            onClick={() => void copyVersion()}
+            title={t("account.version")}
+          >
+            <span>{copiedVer ? t("account.versionCopied") : versionText}</span>
+            {copiedVer ? <Check size={13} strokeWidth={1.75} className="tone-ok" /> : <Copy size={12} strokeWidth={1.75} className="dim" />}
+          </button>
+
+          <div className="account-popover-sep" />
+
+          <button
+            type="button"
+            className="account-popover-item is-danger"
+            onClick={() => {
+              setOpen(false);
+              onSignOut();
+            }}
+          >
+            <LogOut size={14} strokeWidth={1.75} />
+            <span>{t("common.signOut")}</span>
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -412,7 +595,9 @@ export default function App() {
             <AnvilLogo size={28} />
             <div className="sidebar-brand-text">
               <span className="sidebar-brand-name">{t("app.name")}</span>
-              <span className="sidebar-brand-sub">{t("app.tagline")}</span>
+              <span className="sidebar-brand-sub" title={t("app.tagline")}>
+                NVMe IOPS Lab
+              </span>
             </div>
           </Link>
           <button
@@ -524,76 +709,33 @@ export default function App() {
           )}
         </nav>
 
-        <div className="sidebar-footer">
-          <div className="sidebar-footer-expanded col" style={{ gap: 8 }}>
-            <Link to="/runners" className="runner-pill" title={runnerTitle}>
-              <span className="runner-pill-left">
-                <StatusDot tone={runnerConnected ? "ok" : "err"} pulse={runnerConnected} />
-                <span>
-                  {runnerConnected ? t("status.runnerConnected") : t("status.runnerDisconnected")}
+        <div className="sidebar-footer-min">
+          {statusQuery.data?.simulation_mode && (
+            <div className="badge badge-warn sidebar-health-text" style={{ justifyContent: "center", marginBottom: 2 }}>
+              {t("status.simulation")}
+            </div>
+          )}
+
+          {(!runnerConnected || (runners.length > 0 && onlineCount < runners.length)) && (
+            <Link to="/runners" className="sidebar-health-link is-offline" title={runnerTitle}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                <StatusDot tone="err" />
+                <span className="sidebar-health-text">
+                  {runners.length > 0
+                    ? t("account.runnersOnline", { online: onlineCount, total: runners.length })
+                    : t("status.runnerDisconnected")}
                 </span>
               </span>
-              {runners.length > 0 && (
-                <span className="runner-pill-meta">
-                  {t("status.runnersOnline", { online: onlineCount, total: runners.length })}
-                </span>
-              )}
             </Link>
+          )}
 
-            {statusQuery.data?.simulation_mode && (
-              <div className="badge badge-warn" style={{ justifyContent: "center" }}>
-                {t("status.simulation")}
-              </div>
-            )}
-
-            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-              <LanguageSwitcher />
-              <ThemeButton />
-            </div>
-
-            {meQuery.data && (
-              <div className="user-row">
-                <div className="user-meta" title={`${meQuery.data.username} (${meQuery.data.role})`}>
-                  <div className="user-avatar">{userInitials}</div>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="user-name">{meQuery.data.username}</div>
-                    <div className="user-role">{meQuery.data.role}</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={signOut}
-                  title={t("common.signOut")}
-                  aria-label={t("common.signOut")}
-                >
-                  <LogOut size={14} strokeWidth={1.85} />
-                </button>
-              </div>
-            )}
-
-            <div className="version-row">
-              <span title={t("extra.apiVersionTitle")}>api {statusQuery.data?.version ?? "—"}</span>
-              <span title={t("extra.webVersionTitle")}>web {__ANVIL_WEB_VERSION__}</span>
-            </div>
-          </div>
-
-          <div className="sidebar-footer-compact">
-            <Link to="/runners" title={runnerTitle} style={{ padding: 4 }}>
-              <StatusDot tone={runnerConnected ? "ok" : "err"} pulse={runnerConnected} />
-            </Link>
-            <LanguageSwitcher compact />
-            <ThemeButton compact />
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={signOut}
-              title={t("common.signOut")}
-              aria-label={t("common.signOut")}
-            >
-              <LogOut size={14} strokeWidth={1.85} />
-            </button>
-          </div>
+          <AccountPopover
+            username={meQuery.data?.username ?? "—"}
+            role={meQuery.data?.role ?? ""}
+            initials={meQuery.data?.username ? userInitials : "··"}
+            apiVersion={statusQuery.data?.version}
+            onSignOut={signOut}
+          />
         </div>
       </aside>
 

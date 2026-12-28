@@ -146,11 +146,15 @@ export default function Schedules() {
                   <tr key={r.id}>
                     <td>
                       {r.name}{" "}
-                      {!r.enabled && <span className="badge badge-err">{t("schedules.paused")}</span>}
+                      {!r.enabled && <span className="badge badge-queued">{t("schedules.paused")}</span>}
                     </td>
                     <td className="mono" style={{ fontSize: 12 }}>{r.device_id.slice(-8)}</td>
                     <td className="mono" style={{ fontSize: 12 }}>{r.profile_name}</td>
-                    <td className="mono">{r.interval_hours}h</td>
+                    <td className="mono nowrap">
+                      {r.interval_hours >= 24 && r.interval_hours % 24 === 0
+                        ? t("polish.everyDays", { days: r.interval_hours / 24 })
+                        : t("polish.everyHours", { hours: r.interval_hours })}
+                    </td>
                     <td className="dim mono" style={{ fontSize: 11.5, whiteSpace: "nowrap" }}>
                       {r.next_run_at ? dayjs(r.next_run_at).format("YYYY-MM-DD HH:mm:ss") : "—"}
                     </td>
