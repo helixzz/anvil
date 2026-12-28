@@ -67,6 +67,7 @@ function BayGrid({ devices }: { devices: Device[] }) {
 
   return (
     <div>
+      <div className="table-scroll">
       <table style={{ width: "auto" }}>
         <tbody>
           {bays.map((row, ri) => (
@@ -90,6 +91,7 @@ function BayGrid({ devices }: { devices: Device[] }) {
           ))}
         </tbody>
       </table>
+      </div>
       {unassigned.length > 0 && (
         <div className="dim" style={{ marginTop: 8, fontSize: 11 }}>
           {unassigned.length} drive(s) without bay assignment: {unassigned.map((d) => d.serial).join(", ")}

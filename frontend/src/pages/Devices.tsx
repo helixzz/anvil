@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import dayjs from "dayjs";
+import { RefreshCw } from "lucide-react";
 import { api } from "@/api";
 import { humanBytes } from "@/lib/format";
+import { Banner, EmptyState, PageHeader } from "@/components/ui";
 
 function mountPoints(meta: Record<string, unknown> | undefined | null): string[] {
   const raw = meta?.mount_points;
@@ -64,17 +66,38 @@ export default function Devices() {
   }, [q.data, hostFilter, sectorFilter, availFilter]);
 
   return (
-    <div className="col" style={{ gap: 20 }}>
-      <div className="topbar">
-        <div>
-          <h2 style={{ marginBottom: 2 }}>{t("devices.title")}</h2>
-          {q.data && q.data.length > 0 && (
-            <div className="dim" style={{ fontSize: 12 }}>
-              {t("devices.summaryCounts", counts)}
-            </div>
-          )}
-        </div>
-        <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+    <div className="col" style={{ gap: 18 }}>
+      <PageHeader
+        breadcrumb={<><span>Anvil</span><span>/</span><span>{t("nav.groupInventory")}</span><span>/</span><span className="muted">{t("devices.title")}</span></>}
+        title={t("devices.title")}
+        subtitle={q.data && q.data.length > 0 ? t("devices.summaryCounts", counts) : undefined}
+        actions={
+          <>
+            <select
+              value={rescanTarget}
+              onChange={(e) => setRescanTarget(e.target.value)}
+              title={t("common.rescan")}
+            >
+              <option value="">{t("devices.allHosts")}</option>
+              {(runnersQ.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => rescan.mutate(rescanTarget || undefined)}
+              disabled={rescan.isPending}
+            >
+              <RefreshCw size={14} strokeWidth={2} />
+              <span>{rescan.isPending ? t("common.loading") : t("common.rescan")}</span>
+            </button>
+          </>
+        }
+      />
+
+      <div className="card" style={{ padding: "12px 16px" }}>
+        <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <select value={hostFilter} onChange={(e) => setHostFilter(e.target.value)}>
             <option value="">{t("devices.allHosts")}</option>
             {(runnersQ.data ?? []).map((r) => (
@@ -94,46 +117,29 @@ export default function Devices() {
             <option value="testable">{t("devices.testable")}</option>
             <option value="excluded">{t("devices.excluded")}</option>
           </select>
-          <select
-            value={rescanTarget}
-            onChange={(e) => setRescanTarget(e.target.value)}
-            title={t("common.rescan")}
-          >
-            <option value="">{t("devices.allHosts")}</option>
-            {(runnersQ.data ?? []).map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
-          <button
-            className="btn-primary"
-            onClick={() => rescan.mutate(rescanTarget || undefined)}
-            disabled={rescan.isPending}
-          >
-            {rescan.isPending ? t("common.loading") : t("common.rescan")}
-          </button>
         </div>
       </div>
 
       {rescanErrors && (
-        <div className="card" style={{ borderColor: "#78350f", background: "rgba(66, 32, 6, 0.35)" }}>
-          <div style={{ color: "#fde68a", fontSize: 13, marginBottom: 4 }}>
-            {t("devices.rescanErrors")}
-          </div>
+        <Banner tone="warn" title={t("devices.rescanErrors")}>
           {Object.entries(rescanErrors).map(([runnerName, msg]) => (
             <div key={runnerName} className="mono" style={{ fontSize: 12 }}>
               {runnerName}: {msg}
             </div>
           ))}
-        </div>
+        </Banner>
       )}
 
       {q.isLoading ? (
-        <div className="dim">{t("common.loading")}</div>
+        <div className="card dim">{t("common.loading")}</div>
       ) : !q.data || q.data.length === 0 ? (
-        <div className="card dim">{t("devices.noDevices")}</div>
-      ) : (
         <div className="card">
-          <table>
+          <EmptyState title={t("devices.noDevices")} />
+        </div>
+      ) : (
+        <div className="card" style={{ paddingBottom: 8 }}>
+          <div className="table-scroll table-bleed">
+            <table>
             <thead>
               <tr>
                 <th>{t("devices.model")}</th>
@@ -220,6 +226,7 @@ export default function Devices() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

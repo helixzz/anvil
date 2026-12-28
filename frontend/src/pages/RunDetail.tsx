@@ -6,6 +6,7 @@ import dayjs from "dayjs";
 
 import { api, getToken, type RunDiagnostics } from "@/api";
 import { humanBps, humanBytes, humanIops, humanNs } from "@/lib/format";
+import { useChartPalette } from "@/lib/chartTheme";
 import { useRunStream } from "@/hooks/useRunStream";
 import {
   BW_FORMATTER,
@@ -65,6 +66,7 @@ function SmartDiffCard({
       <div className="dim" style={{ fontSize: 11, marginBottom: 8 }}>
         {t("runs.smartDiffHelp")}
       </div>
+      <div className="table-scroll">
       <table>
         <thead>
           <tr>
@@ -87,7 +89,7 @@ function SmartDiffCard({
               <td
                 className="mono"
                 style={{
-                  color: r.delta === 0 ? "#94a3b8" : r.delta > 0 ? "#fde68a" : "#a7f3d0",
+                  color: r.delta === 0 ? "var(--fg-dim)" : r.delta > 0 ? "var(--warn)" : "var(--success)",
                 }}
               >
                 {r.b === undefined || r.a === undefined
@@ -98,6 +100,7 @@ function SmartDiffCard({
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -144,8 +147,8 @@ function DiagnosticsCard({
     <div
       className="card"
       style={{
-        background: isSkipsOnly ? "rgba(180, 83, 9, 0.14)" : "#2d141c",
-        border: `1px solid ${isSkipsOnly ? "#b45309" : "#7f1d1d"}`,
+        background: isSkipsOnly ? "var(--warn-soft)" : "var(--danger-soft)",
+        border: `1px solid ${isSkipsOnly ? "var(--warn-border)" : "var(--danger-border)"}`,
         display: "flex",
         flexDirection: "column",
         gap: 10,
@@ -180,7 +183,7 @@ function DiagnosticsCard({
         </div>
       </div>
       {requeueError && (
-        <div className="mono" style={{ fontSize: 12, color: "#fca5a5" }}>
+        <div className="mono tone-err" style={{ fontSize: 12 }}>
           {requeueError}
         </div>
       )}
@@ -200,8 +203,8 @@ function DiagnosticsCard({
             alignItems: "center",
             padding: "8px 10px",
             borderRadius: 6,
-            background: thermal.triggered ? "rgba(239, 68, 68, 0.16)" : "rgba(34, 197, 94, 0.1)",
-            border: `1px solid ${thermal.triggered ? "#991b1b" : "#166534"}`,
+            background: thermal.triggered ? "var(--danger-soft)" : "var(--success-soft)",
+            border: `1px solid ${thermal.triggered ? "var(--danger-border)" : "var(--success-border)"}`,
             fontSize: 12,
           }}
         >
@@ -243,7 +246,7 @@ function DiagnosticsCard({
       )}
 
       {hint && (
-        <div style={{ fontSize: 12, color: "#fde68a" }}>
+        <div className="tone-warn" style={{ fontSize: 12 }}>
           <strong>{t("runs.diagHint")}:</strong> {hint}
         </div>
       )}
@@ -254,18 +257,8 @@ function DiagnosticsCard({
             {t("runs.diagStderr")}
           </div>
           <pre
-            className="mono"
-            style={{
-              margin: 0,
-              padding: 10,
-              fontSize: 11,
-              maxHeight: 240,
-              overflow: "auto",
-              background: "#0b1220",
-              border: "1px solid #233256",
-              borderRadius: 6,
-              whiteSpace: "pre-wrap",
-            }}
+            className="code-block"
+            style={{ maxHeight: 240 }}
           >
             {fp.stderr}
           </pre>
@@ -276,26 +269,16 @@ function DiagnosticsCard({
         <div>
           <button
             type="button"
+            className="btn-sm"
             onClick={() => setShowJobfile((v) => !v)}
-            style={{ fontSize: 11, padding: "4px 8px" }}
           >
             {showJobfile ? t("runs.diagHideDetails") : t("runs.diagShowDetails")}:{" "}
             {t("runs.diagJobfile")}
           </button>
           {showJobfile && (
             <pre
-              className="mono"
-              style={{
-                margin: "6px 0 0 0",
-                padding: 10,
-                fontSize: 11,
-                maxHeight: 220,
-                overflow: "auto",
-                background: "#0b1220",
-                border: "1px solid #233256",
-                borderRadius: 6,
-                whiteSpace: "pre-wrap",
-              }}
+              className="code-block"
+              style={{ marginTop: 6, maxHeight: 220 }}
             >
               {fp.fio_jobfile}
             </pre>
@@ -307,6 +290,7 @@ function DiagnosticsCard({
 }
 
 export default function RunDetail() {
+  const palette = useChartPalette();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { id = "" } = useParams();
@@ -598,8 +582,8 @@ export default function RunDetail() {
           yAxisFormatter={IOPS_FORMATTER}
           tooltipFormatter={IOPS_FORMATTER}
           series={[
-            { key: "read_iops", name: t("runs.readIops"), color: "#60a5fa", valueFormat: IOPS_FORMATTER },
-            { key: "write_iops", name: t("runs.writeIops"), color: "#f4a340", valueFormat: IOPS_FORMATTER },
+            { key: "read_iops", name: t("runs.readIops"), color: palette.read, valueFormat: IOPS_FORMATTER },
+            { key: "write_iops", name: t("runs.writeIops"), color: palette.write, valueFormat: IOPS_FORMATTER },
           ]}
         />
       </div>
@@ -613,8 +597,8 @@ export default function RunDetail() {
           yAxisFormatter={BW_FORMATTER}
           tooltipFormatter={BW_FORMATTER}
           series={[
-            { key: "read_bw_bytes", name: t("runs.readBw"), color: "#60a5fa", valueFormat: BW_FORMATTER },
-            { key: "write_bw_bytes", name: t("runs.writeBw"), color: "#f4a340", valueFormat: BW_FORMATTER },
+            { key: "read_bw_bytes", name: t("runs.readBw"), color: palette.read, valueFormat: BW_FORMATTER },
+            { key: "write_bw_bytes", name: t("runs.writeBw"), color: palette.write, valueFormat: BW_FORMATTER },
           ]}
         />
       </div>
@@ -628,8 +612,8 @@ export default function RunDetail() {
           yAxisFormatter={LAT_FORMATTER}
           tooltipFormatter={LAT_FORMATTER}
           series={[
-            { key: "read_clat_mean_ns", name: `${t("runs.readIops")} — ${t("runs.meanLat")}`, color: "#60a5fa", valueFormat: LAT_FORMATTER },
-            { key: "write_clat_mean_ns", name: `${t("runs.writeIops")} — ${t("runs.meanLat")}`, color: "#f4a340", valueFormat: LAT_FORMATTER },
+            { key: "read_clat_mean_ns", name: `${t("runs.readIops")} — ${t("runs.meanLat")}`, color: palette.read, valueFormat: LAT_FORMATTER },
+            { key: "write_clat_mean_ns", name: `${t("runs.writeIops")} — ${t("runs.meanLat")}`, color: palette.write, valueFormat: LAT_FORMATTER },
           ]}
         />
       </div>
@@ -643,14 +627,14 @@ export default function RunDetail() {
             {
               y: thermalThreshold,
               label: t("runs.thermalAbortLine", { temp: thermalThreshold }),
-              color: "#ef4444",
+              color: palette.err,
             },
           ]}
           yAxisName="°C"
           yAxisFormatter={TEMP_FORMATTER}
           tooltipFormatter={TEMP_FORMATTER}
           series={[
-            { key: "temperature_c", name: t("runs.temperature"), color: "#f87171", valueFormat: TEMP_FORMATTER },
+            { key: "temperature_c", name: t("runs.temperature"), color: palette.err, valueFormat: TEMP_FORMATTER },
           ]}
         />
       </div>
@@ -741,16 +725,17 @@ export default function RunDetail() {
         {phases.length === 0 ? (
           <div className="dim">{t("runs.noPhases")}</div>
         ) : (
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
                 <th>#</th>
-                <th>Name</th>
+                <th>{t("runs.phaseName")}</th>
                 <th>{t("runs.phaseStatus")}</th>
-                <th>Pattern</th>
+                <th>{t("runs.phasePattern")}</th>
                 <th>BS</th>
                 <th>QD</th>
-                <th>Jobs</th>
+                <th>{t("runs.phaseJobs")}</th>
                 <th>{t("runs.readIops")}</th>
                 <th>{t("runs.readBw")}</th>
                 <th>{t("runs.writeIops")}</th>
@@ -771,7 +756,7 @@ export default function RunDetail() {
                     <tr
                       style={
                         isProblem
-                          ? { background: "rgba(127, 29, 29, 0.28)" }
+                          ? { background: "var(--danger-soft)" }
                           : undefined
                       }
                     >
@@ -807,10 +792,10 @@ export default function RunDetail() {
                     </tr>
                     {isExpanded && hasDetails && (
                       <tr>
-                        <td colSpan={14} style={{ background: "#0f172a", padding: 12 }}>
+                        <td colSpan={14} style={{ background: "var(--bg-inset)", padding: 12 }}>
                           <div className="col" style={{ gap: 8 }}>
                             {p.error_message && (
-                              <div className="mono" style={{ fontSize: 12, color: "#fca5a5" }}>
+                              <div className="mono tone-err" style={{ fontSize: 12 }}>
                                 {p.exit_code != null ? `[${t("runs.diagExitCode", { code: p.exit_code })}] ` : ""}
                                 {p.error_message}
                               </div>
@@ -820,20 +805,7 @@ export default function RunDetail() {
                                 <div className="dim" style={{ fontSize: 11, marginBottom: 4 }}>
                                   {t("runs.diagStderr")}
                                 </div>
-                                <pre
-                                  className="mono"
-                                  style={{
-                                    margin: 0,
-                                    padding: 8,
-                                    fontSize: 11,
-                                    maxHeight: 200,
-                                    overflow: "auto",
-                                    background: "#0b1220",
-                                    border: "1px solid #233256",
-                                    borderRadius: 6,
-                                    whiteSpace: "pre-wrap",
-                                  }}
-                                >
+                                <pre className="code-block" style={{ maxHeight: 200 }}>
                                   {p.stderr}
                                 </pre>
                               </div>
@@ -843,20 +815,7 @@ export default function RunDetail() {
                                 <div className="dim" style={{ fontSize: 11, marginBottom: 4 }}>
                                   {t("runs.diagJobfile")}
                                 </div>
-                                <pre
-                                  className="mono"
-                                  style={{
-                                    margin: 0,
-                                    padding: 8,
-                                    fontSize: 11,
-                                    maxHeight: 180,
-                                    overflow: "auto",
-                                    background: "#0b1220",
-                                    border: "1px solid #233256",
-                                    borderRadius: 6,
-                                    whiteSpace: "pre-wrap",
-                                  }}
-                                >
+                                <pre className="code-block" style={{ maxHeight: 180 }}>
                                   {p.fio_jobfile}
                                 </pre>
                               </div>
@@ -870,6 +829,7 @@ export default function RunDetail() {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

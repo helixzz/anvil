@@ -89,7 +89,7 @@ export default function AuditLog() {
       {q.isLoading ? (
         <div className="dim">{t("common.loading")}</div>
       ) : q.isError ? (
-        <div className="card" style={{ background: "#3b1820", border: "1px solid #7f1d1d" }}>
+        <div className="banner banner-err">
           {String((q.error as Error)?.message ?? q.error)}
         </div>
       ) : items.length === 0 ? (
@@ -98,6 +98,7 @@ export default function AuditLog() {
         </div>
       ) : (
         <div className="card">
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -135,6 +136,7 @@ export default function AuditLog() {
               ))}
             </tbody>
           </table>
+          </div>
 
           <div
             className="row"

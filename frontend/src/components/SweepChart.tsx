@@ -1,6 +1,7 @@
 import ReactECharts from "echarts-for-react";
 import type { PhaseSummary } from "@/api";
 import { humanBps, humanBytes, humanIops } from "@/lib/format";
+import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
 
 export type SweepAxis = "block_size" | "iodepth";
 export type SweepMetric = "iops" | "bw" | "lat_mean" | "lat_p99";
@@ -71,16 +72,17 @@ export function SweepChart({
       ? (v: number) => humanBytes(v)
       : (v: number) => `QD${v}`;
 
-  const palette = ["#60a5fa", "#f4a340", "#4ade80", "#c084fc", "#f87171"];
+  const p = useChartPalette();
+  const seriesColors = [p.read, p.write, p.ok, p.purple, p.err];
   const series = Object.entries(byPattern).map(([pattern, pts], idx) => ({
     name: pattern,
     type: "line" as const,
     smooth: false,
     symbol: "circle",
     symbolSize: 8,
-    lineStyle: { width: 2, color: palette[idx % palette.length] },
-    itemStyle: { color: palette[idx % palette.length] },
-    data: pts.map((p) => [p.x, p.y]),
+    lineStyle: { width: 2, color: seriesColors[idx % seriesColors.length] },
+    itemStyle: { color: seriesColors[idx % seriesColors.length] },
+    data: pts.map((pt) => [pt.x, pt.y]),
   }));
 
   return (
@@ -96,33 +98,31 @@ export function SweepChart({
         lazyUpdate
         option={{
           animation: false,
-          textStyle: { fontFamily: "inherit" },
+          textStyle: { fontFamily: p.fontSans },
           grid: { top: 48, right: 20, bottom: 40, left: 70 },
           title: {
             text: title,
             left: 8,
             top: 4,
-            textStyle: { color: "#e2e8f0", fontSize: 13, fontWeight: 500 },
+            textStyle: { color: p.text, fontSize: 13, fontWeight: 600 },
           },
           tooltip: {
             trigger: "axis",
-            backgroundColor: "#111a2e",
-            borderColor: "#233256",
-            textStyle: { color: "#e2e8f0" },
+            ...chartTooltipStyle(p),
             formatter: (
               params: { seriesName: string; value: [number, number] }[],
             ) => {
               const x = params[0]?.value[0];
               const xs = xFormatter(x as number);
               const rows = params
-                .map((p) => `${p.seriesName}: ${metricFormatter[metric](p.value[1])}`)
+                .map((item) => `${item.seriesName}: ${metricFormatter[metric](item.value[1])}`)
                 .join("<br/>");
               return `${xs}<br/>${rows}`;
             },
           },
           legend: {
             data: series.map((s) => s.name),
-            textStyle: { color: "#94a3b8" },
+            textStyle: { color: p.textDim },
             top: 24,
             right: 10,
           },
@@ -130,15 +130,15 @@ export function SweepChart({
             type: "log",
             logBase: 2,
             name: xAxis === "block_size" ? "Block size" : "Queue depth",
-            nameTextStyle: { color: "#94a3b8" },
-            axisLine: { lineStyle: { color: "#233256" } },
-            axisLabel: { color: "#94a3b8", formatter: xFormatter },
+            nameTextStyle: { color: p.textDim },
+            axisLine: { lineStyle: { color: p.axis } },
+            axisLabel: { color: p.textDim, fontFamily: p.fontMono, formatter: xFormatter },
           },
           yAxis: {
             type: "value",
-            axisLine: { lineStyle: { color: "#233256" } },
-            axisLabel: { color: "#94a3b8", formatter: metricFormatter[metric] },
-            splitLine: { lineStyle: { color: "#1a2440" } },
+            axisLine: { lineStyle: { color: p.axis } },
+            axisLabel: { color: p.textDim, fontFamily: p.fontMono, formatter: metricFormatter[metric] },
+            splitLine: { lineStyle: { color: p.grid } },
           },
           series,
         }}

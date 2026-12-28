@@ -13,7 +13,26 @@
     "system": "System",
     "users": "Users",
     "sso": "SSO",
-    "runners": "Runners"
+    "runners": "Runners",
+    "auditLog": "Audit log",
+    "inventory": "Inventory",
+    "profileCompare": "Profile compare",
+    "schedules": "Schedules",
+    "groupMonitor": "Monitor",
+    "groupInventory": "Inventory",
+    "groupBenchmark": "Benchmark",
+    "groupAccess": "Access",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "mainNavigation": "Main navigation"
+  },
+  "theme": {
+    "label": "Theme",
+    "auto": "System",
+    "dark": "Dark",
+    "light": "Light"
   },
   "common": {
     "loading": "Loading…",
@@ -27,7 +46,13 @@
     "no": "No",
     "unknown": "Unknown",
     "language": "Language",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "retry": "Retry",
+    "prev": "Previous",
+    "next": "Next",
+    "delete": "Delete",
+    "selectAll": "Select all",
+    "pageNotFound": "Page not found."
   },
   "auth": {
     "title": "Anvil access",
@@ -40,7 +65,11 @@
     "usernamePlaceholder": "username",
     "passwordPlaceholder": "password",
     "submitLogin": "Sign in",
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "ssoSignIn": "Sign in with SSO",
+    "localAccount": "or use a local account",
+    "pitchTitle": "Deterministic, auditable NVMe benchmarking",
+    "pitchDesc": "Multi-runner orchestration, SNIA steady-state curves, SMART diagnostics, and strict 512n / 512e / 4Kn fidelity."
   },
   "status": {
     "runner": "Runner",
@@ -94,6 +123,14 @@
     "host": "Host",
     "noRuns": "No runs yet.",
     "viewReport": "View",
+    "deleteCount": "Delete {{count}}",
+    "deleteConfirmTitle": "Delete {{count}} run(s)?",
+    "deleteConfirmDesc": "This permanently removes the selected benchmark runs and their recorded samples.",
+    "profilePlaceholder": "e.g. snia_quick_pts",
+    "phaseName": "Name",
+    "phasePattern": "Pattern",
+    "phaseJobs": "Jobs",
+    "probability": "Probability",
     "ongoing": "In progress",
     "completed": "Completed",
     "failed": "Failed",

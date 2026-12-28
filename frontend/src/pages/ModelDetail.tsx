@@ -7,6 +7,7 @@ import ReactECharts from "echarts-for-react";
 
 import { api } from "@/api";
 import { humanBps, humanBytes, humanIops } from "@/lib/format";
+import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
 
 function fmtScore(score: number | null | undefined): { text: string; badge: string } {
   if (score == null) return { text: "—", badge: "badge" };
@@ -19,6 +20,7 @@ function fmtScore(score: number | null | undefined): { text: string; badge: stri
 
 export default function ModelDetail() {
   const { t } = useTranslation();
+  const palette = useChartPalette();
   const { slug = "" } = useParams();
 
   const modelQ = useQuery({
@@ -57,10 +59,10 @@ export default function ModelDetail() {
 
     const series: unknown[] = [];
     if (hasReadIops) {
-      series.push({ name: t("runs.readIops"), type: "bar", data: readIops, itemStyle: { color: "#60a5fa" } });
+      series.push({ name: t("runs.readIops"), type: "bar", data: readIops, itemStyle: { color: palette.read } });
     }
     if (hasWriteIops) {
-      series.push({ name: t("runs.writeIops"), type: "bar", data: writeIops, itemStyle: { color: "#f4a340" } });
+      series.push({ name: t("runs.writeIops"), type: "bar", data: writeIops, itemStyle: { color: palette.write } });
     }
     if (hasReadBw) {
       series.push({
@@ -68,8 +70,8 @@ export default function ModelDetail() {
         type: "line",
         yAxisIndex: 1,
         data: readBw,
-        lineStyle: { color: "#4ade80" },
-        itemStyle: { color: "#4ade80" },
+        lineStyle: { color: palette.ok },
+        itemStyle: { color: palette.ok },
       });
     }
     if (hasWriteBw) {
@@ -78,49 +80,47 @@ export default function ModelDetail() {
         type: "line",
         yAxisIndex: 1,
         data: writeBw,
-        lineStyle: { color: "#c084fc" },
-        itemStyle: { color: "#c084fc" },
+        lineStyle: { color: palette.purple },
+        itemStyle: { color: palette.purple },
       });
     }
 
     return {
       animation: false,
-      textStyle: { fontFamily: "inherit" },
+      textStyle: { fontFamily: palette.fontSans },
       grid: { top: 40, right: 70, bottom: 70, left: 80 },
       tooltip: {
         trigger: "axis",
-        backgroundColor: "#111a2e",
-        borderColor: "#233256",
-        textStyle: { color: "#e2e8f0" },
+        ...chartTooltipStyle(palette),
       },
-      legend: { textStyle: { color: "#94a3b8" }, top: 8 },
+      legend: { textStyle: { color: palette.textDim }, top: 8 },
       xAxis: {
         type: "category",
         data: labels,
-        axisLabel: { color: "#94a3b8", interval: 0, fontSize: 10 },
-        axisLine: { lineStyle: { color: "#233256" } },
+        axisLabel: { color: palette.textDim, interval: 0, fontSize: 10, fontFamily: palette.fontMono },
+        axisLine: { lineStyle: { color: palette.axis } },
       },
       yAxis: [
         {
           type: "value",
           name: "IOPS",
-          nameTextStyle: { color: "#94a3b8" },
-          axisLine: { lineStyle: { color: "#233256" } },
-          axisLabel: { color: "#94a3b8", formatter: humanIops },
-          splitLine: { lineStyle: { color: "#1a2440" } },
+          nameTextStyle: { color: palette.textDim },
+          axisLine: { lineStyle: { color: palette.axis } },
+          axisLabel: { color: palette.textDim, fontFamily: palette.fontMono, formatter: humanIops },
+          splitLine: { lineStyle: { color: palette.grid } },
         },
         {
           type: "value",
           name: "MB/s",
-          nameTextStyle: { color: "#94a3b8" },
-          axisLine: { lineStyle: { color: "#233256" } },
-          axisLabel: { color: "#94a3b8" },
+          nameTextStyle: { color: palette.textDim },
+          axisLine: { lineStyle: { color: palette.axis } },
+          axisLabel: { color: palette.textDim, fontFamily: palette.fontMono },
           splitLine: { show: false },
         },
       ],
       series,
     };
-  }, [compareQ.data, t]);
+  }, [compareQ.data, t, palette]);
 
   if (!modelQ.data) {
     return <div className="card dim">{t("common.loading")}</div>;
@@ -192,6 +192,7 @@ export default function ModelDetail() {
         {phases.length === 0 ? (
           <div className="dim">{t("models.noRuns")}</div>
         ) : (
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -218,6 +219,7 @@ export default function ModelDetail() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
@@ -252,6 +254,7 @@ export default function ModelDetail() {
         {m.runs.length === 0 ? (
           <div className="dim">{t("models.noRuns")}</div>
         ) : (
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -296,6 +299,7 @@ export default function ModelDetail() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

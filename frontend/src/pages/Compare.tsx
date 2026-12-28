@@ -6,6 +6,7 @@ import ReactECharts from "echarts-for-react";
 
 import { api, type CrossModelCompareEntry } from "@/api";
 import { humanBps, humanIops, humanNs } from "@/lib/format";
+import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
 
 type MetricKey =
   | "read_iops"
@@ -23,16 +24,6 @@ const METRIC_FORMATTERS: Record<MetricKey, (v: number) => string> = {
   read_clat_mean_ns: humanNs,
   read_clat_p99_ns: humanNs,
 };
-
-const MODEL_PALETTE = [
-  "#60a5fa",
-  "#f4a340",
-  "#4ade80",
-  "#c084fc",
-  "#f87171",
-  "#22d3ee",
-  "#facc15",
-];
 
 function parseSlugsFromUrl(raw: string | null): string[] {
   if (!raw) return [];
@@ -66,6 +57,7 @@ function ShareCurrentView({ disabled }: { disabled: boolean }) {
 }
 
 export default function Compare() {
+  const palette = useChartPalette();
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
   const urlSlugs = parseSlugsFromUrl(search.get("models"));
@@ -131,7 +123,7 @@ export default function Compare() {
     });
     const scatterPoints: { value: [number, number]; itemStyle: { color: string } }[] = [];
     data.models.forEach((m, idx) => {
-      const color = MODEL_PALETTE[idx % MODEL_PALETTE.length];
+      const color = palette.series[idx % palette.series.length];
       for (const sample of m.samples) {
         const v = (sample as unknown as Record<string, number | null>)[metric];
         if (v == null) continue;
@@ -141,45 +133,43 @@ export default function Compare() {
 
     return {
       animation: false,
-      textStyle: { fontFamily: "inherit" },
+      textStyle: { fontFamily: palette.fontSans },
       grid: { top: 50, right: 24, bottom: 70, left: 90 },
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: "#111a2e",
-        borderColor: "#233256",
-        textStyle: { color: "#e2e8f0" },
+        ...chartTooltipStyle(palette),
         valueFormatter: (v: number) => formatter(v),
       },
       legend: {
         top: 10,
-        textStyle: { color: "#94a3b8" },
+        textStyle: { color: palette.textDim },
         data: [t("compare.mean"), t("compare.best"), t("compare.sample")],
       },
       xAxis: {
         type: "category",
         data: labels,
-        axisLine: { lineStyle: { color: "#233256" } },
-        axisLabel: { color: "#94a3b8", interval: 0, fontSize: 10 },
+        axisLine: { lineStyle: { color: palette.axis } },
+        axisLabel: { color: palette.textDim, interval: 0, fontSize: 10, fontFamily: palette.fontMono },
       },
       yAxis: {
         type: "value",
-        axisLine: { lineStyle: { color: "#233256" } },
-        axisLabel: { color: "#94a3b8", formatter },
-        splitLine: { lineStyle: { color: "#1a2440" } },
+        axisLine: { lineStyle: { color: palette.axis } },
+        axisLabel: { color: palette.textDim, fontFamily: palette.fontMono, formatter },
+        splitLine: { lineStyle: { color: palette.grid } },
       },
       series: [
         {
           name: t("compare.mean"),
           type: "bar",
           data: meanValues,
-          itemStyle: { color: "rgba(96,165,250,0.55)" },
+          itemStyle: { color: palette.read, opacity: 0.65 },
         },
         {
           name: t("compare.best"),
           type: "bar",
           data: bestValues,
-          itemStyle: { color: "rgba(244,163,64,0.55)" },
+          itemStyle: { color: palette.write, opacity: 0.65 },
         },
         {
           name: t("compare.sample"),
@@ -190,7 +180,7 @@ export default function Compare() {
         },
       ],
     };
-  }, [compareQ.data, metric, t]);
+  }, [compareQ.data, metric, t, palette]);
 
   const testableModels = modelsQ.data ?? [];
   const commonPhases = commonPhasesQ.data?.phase_names ?? [];
@@ -282,9 +272,9 @@ export default function Compare() {
       )}
 
       {compareQ.isError && (
-        <div className="card" style={{ background: "#3b1820", border: "1px solid #7f1d1d" }}>
-          <h3>Could not load comparison</h3>
-          <div className="dim" style={{ fontSize: 12 }}>
+        <div className="banner banner-err" style={{ flexDirection: "column", gap: 4 }}>
+          <div className="banner-title">Could not load comparison</div>
+          <div className="banner-desc">
             {String((compareQ.error as Error)?.message ?? compareQ.error)}
           </div>
         </div>
@@ -304,6 +294,7 @@ export default function Compare() {
       {compareQ.data && (
         <div className="card">
           <h3>{t("compare.summary")}</h3>
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -333,6 +324,7 @@ export default function Compare() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

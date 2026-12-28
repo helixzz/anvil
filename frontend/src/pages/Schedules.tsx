@@ -101,6 +101,7 @@ export default function Schedules() {
         <div className="card dim" style={{ textAlign: "center", padding: 40 }}>No scheduled runs yet.</div>
       ) : (
         <div className="card">
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -125,6 +126,7 @@ export default function Schedules() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

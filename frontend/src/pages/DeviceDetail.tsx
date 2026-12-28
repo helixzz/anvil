@@ -7,11 +7,13 @@ import ReactECharts from "echarts-for-react";
 
 import { api } from "@/api";
 import { humanBps, humanBytes, humanIops } from "@/lib/format";
+import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
 import { PcieLinkCard, type PcieLinkData } from "@/components/PcieLinkCard";
 import { PhysicalLocationCard } from "@/components/PhysicalLocationCard";
 
 export default function DeviceDetail() {
   const { t } = useTranslation();
+  const palette = useChartPalette();
   const { id = "" } = useParams();
 
   const historyQ = useQuery({
@@ -43,8 +45,8 @@ export default function DeviceDetail() {
       );
       return {
         xAxis: idx >= 0 ? idx : completed.length - 1,
-        label: { formatter: `fw ${fc.firmware}`, color: "#94a3b8", fontSize: 10 },
-        lineStyle: { color: "#f4a340", type: "dashed" as const },
+        label: { formatter: `fw ${fc.firmware}`, color: palette.textDim, fontSize: 10 },
+        lineStyle: { color: palette.accent, type: "dashed" as const },
       };
     });
 
@@ -53,7 +55,7 @@ export default function DeviceDetail() {
         name: t("runs.readIops"),
         type: "bar",
         data: readIops,
-        itemStyle: { color: "#60a5fa" },
+        itemStyle: { color: palette.read },
         markLine: markLines.length > 0 ? { silent: true, symbol: "none", data: markLines } : undefined,
       },
     ];
@@ -62,7 +64,7 @@ export default function DeviceDetail() {
         name: t("runs.writeIops"),
         type: "bar",
         data: writeIops,
-        itemStyle: { color: "#f4a340" },
+        itemStyle: { color: palette.write },
       });
     }
     if (hasReadBw) {
@@ -71,8 +73,8 @@ export default function DeviceDetail() {
         type: "line",
         yAxisIndex: 1,
         data: readBw,
-        lineStyle: { color: "#4ade80" },
-        itemStyle: { color: "#4ade80" },
+        lineStyle: { color: palette.ok },
+        itemStyle: { color: palette.ok },
         smooth: true,
       });
     }
@@ -82,50 +84,48 @@ export default function DeviceDetail() {
         type: "line",
         yAxisIndex: 1,
         data: writeBw,
-        lineStyle: { color: "#c084fc" },
-        itemStyle: { color: "#c084fc" },
+        lineStyle: { color: palette.purple },
+        itemStyle: { color: palette.purple },
         smooth: true,
       });
     }
 
     return {
       animation: false,
-      textStyle: { fontFamily: "inherit" },
+      textStyle: { fontFamily: palette.fontSans },
       grid: { top: 40, right: 70, bottom: 70, left: 80 },
       tooltip: {
         trigger: "axis",
-        backgroundColor: "#111a2e",
-        borderColor: "#233256",
-        textStyle: { color: "#e2e8f0" },
+        ...chartTooltipStyle(palette),
       },
-      legend: { textStyle: { color: "#94a3b8" }, top: 8 },
+      legend: { textStyle: { color: palette.textDim }, top: 8 },
       xAxis: {
         type: "category",
         data: labels,
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
-        axisLine: { lineStyle: { color: "#233256" } },
+        axisLabel: { color: palette.textDim, fontSize: 10, fontFamily: palette.fontMono },
+        axisLine: { lineStyle: { color: palette.axis } },
       },
       yAxis: [
         {
           type: "value",
           name: "IOPS",
-          nameTextStyle: { color: "#94a3b8" },
-          axisLine: { lineStyle: { color: "#233256" } },
-          axisLabel: { color: "#94a3b8", formatter: humanIops },
-          splitLine: { lineStyle: { color: "#1a2440" } },
+          nameTextStyle: { color: palette.textDim },
+          axisLine: { lineStyle: { color: palette.axis } },
+          axisLabel: { color: palette.textDim, fontFamily: palette.fontMono, formatter: humanIops },
+          splitLine: { lineStyle: { color: palette.grid } },
         },
         {
           type: "value",
           name: "MB/s",
-          nameTextStyle: { color: "#94a3b8" },
-          axisLine: { lineStyle: { color: "#233256" } },
-          axisLabel: { color: "#94a3b8" },
+          nameTextStyle: { color: palette.textDim },
+          axisLine: { lineStyle: { color: palette.axis } },
+          axisLabel: { color: palette.textDim, fontFamily: palette.fontMono },
           splitLine: { show: false },
         },
       ],
       series,
     };
-  }, [historyQ.data, t]);
+  }, [historyQ.data, t, palette]);
 
   if (!historyQ.data) {
     return <div className="card dim">{t("common.loading")}</div>;
@@ -195,6 +195,7 @@ export default function DeviceDetail() {
         {h.runs.length === 0 ? (
           <div className="dim">{t("runs.noRuns")}</div>
         ) : (
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -239,7 +240,7 @@ export default function DeviceDetail() {
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
-                          color: "#fca5a5",
+                          color: "var(--danger)",
                         }}
                       >
                         {r.error_message}
@@ -260,6 +261,7 @@ export default function DeviceDetail() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

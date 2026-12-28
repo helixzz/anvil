@@ -1,9 +1,36 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import {
+  Activity,
+  BarChart3,
+  Box,
+  CalendarClock,
+  FileText,
+  HardDrive,
+  Languages,
+  LayoutDashboard,
+  LayoutGrid,
+  LineChart,
+  LogOut,
+  Menu,
+  Monitor,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PlusCircle,
+  Server,
+  ShieldCheck,
+  Sun,
+  TrendingUp,
+  Users as UsersIcon,
+  X,
+} from "lucide-react";
 
 import { api, clearToken, getToken, setToken } from "@/api";
+import { useTheme } from "@/lib/theme";
+import { AnvilLogo, StatusDot } from "@/components/ui";
 import Dashboard from "@/pages/Dashboard";
 import Devices from "@/pages/Devices";
 import DeviceDetail from "@/pages/DeviceDetail";
@@ -22,12 +49,57 @@ import Runners from "@/pages/Runners";
 import Inventory from "@/pages/Inventory";
 import ProfileCompare from "@/pages/ProfileCompare";
 
-function LanguageSwitcher() {
-  const { i18n } = useTranslation();
-  const next = i18n.language?.startsWith("zh") ? "en" : "zh";
+const SIDEBAR_KEY = "anvil-sidebar-collapsed";
+
+function ThemeButton({ compact = false }: { compact?: boolean }) {
+  const { t } = useTranslation();
+  const { preference, resolved, cycle } = useTheme();
+  const Icon = preference === "auto" ? Monitor : resolved === "dark" ? Moon : Sun;
+  const label = t(`theme.${preference}`);
+  const title = `${t("theme.label")}: ${label}`;
+  if (compact) {
+    return (
+      <button type="button" className="icon-btn" onClick={cycle} title={title} aria-label={title}>
+        <Icon size={14} strokeWidth={1.85} />
+      </button>
+    );
+  }
   return (
-    <button onClick={() => void i18n.changeLanguage(next)}>
-      {i18n.language?.startsWith("zh") ? "English" : "中文"}
+    <button type="button" className="btn-sm" onClick={cycle} title={title} aria-label={title}>
+      <Icon size={13} strokeWidth={1.85} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
+  const { i18n } = useTranslation();
+  const isZh = i18n.language?.startsWith("zh");
+  const next = isZh ? "en" : "zh";
+  const label = isZh ? "EN" : "中";
+  const full = isZh ? "English" : "中文";
+  if (compact) {
+    return (
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => void i18n.changeLanguage(next)}
+        title={full}
+        aria-label={full}
+      >
+        <span className="mono" style={{ fontSize: 10, fontWeight: 700 }}>{label}</span>
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="btn-sm"
+      onClick={() => void i18n.changeLanguage(next)}
+      title={full}
+    >
+      <Languages size={13} strokeWidth={1.85} />
+      <span>{full}</span>
     </button>
   );
 }
@@ -54,7 +126,8 @@ function TokenGate({ onAuth }: { onAuth: () => void }) {
   }, [ssoEnabled, mode, username, password]);
 
   function handleSsoLogin() {
-    window.location.href = "/api/auth/sso/login?return_to=" + encodeURIComponent(window.location.pathname || "/");
+    window.location.href =
+      "/api/auth/sso/login?return_to=" + encodeURIComponent(window.location.pathname || "/");
   }
 
   async function submitLogin(e: React.FormEvent) {
@@ -85,94 +158,126 @@ function TokenGate({ onAuth }: { onAuth: () => void }) {
   }
 
   return (
-    <div className="token-gate">
-      <div className="card">
-        <h2>{t("auth.title")}</h2>
-
-        {ssoEnabled && mode === "sso" && (
-          <div className="col" style={{ gap: 12, alignItems: "center" }}>
-            <button className="btn-primary" onClick={handleSsoLogin} style={{ padding: "12px 32px", fontSize: 15 }}>
-              Sign in with SSO
-            </button>
-            <button
-              className="dim"
-              onClick={() => setMode("login")}
-              style={{ fontSize: 12, textDecoration: "underline", background: "none", border: "none", cursor: "pointer" }}
-            >
-              or use a local account
-            </button>
-          </div>
-        )}
-
-        {(!ssoEnabled || mode !== "sso") && (
-          <>
-            <div className="row" style={{ gap: 8, marginBottom: 12 }}>
-              <button
-                className={mode === "login" ? "btn-primary" : ""}
-                onClick={() => setMode("login")}
-              >
-                {t("auth.modeLogin")}
-              </button>
-              <button
-                className={mode === "token" ? "btn-primary" : ""}
-                onClick={() => setMode("token")}
-              >
-                {t("auth.modeToken")}
-              </button>
-              {ssoEnabled && (
-                <button
-                  className="dim"
-                  onClick={() => setMode("sso")}
-                  style={{ fontSize: 12 }}
-                >
-                  SSO
-                </button>
-              )}
+    <div className="auth-page">
+      <div className="auth-shell">
+        <div className="auth-brand">
+          <div className="auth-brand-top">
+            <AnvilLogo size={38} />
+            <div>
+              <div className="auth-brand-title">{t("app.name")}</div>
+              <div className="auth-brand-sub">{t("app.tagline")}</div>
             </div>
-            {mode === "login" ? (
-              <form onSubmit={submitLogin} className="col">
-                <p className="dim" style={{ fontSize: 12 }}>{t("auth.loginHelp")}</p>
-                <input
-                  type="text"
-                  autoComplete="username"
-                  value={username}
-                  placeholder={t("auth.usernamePlaceholder")}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoFocus
-                />
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  placeholder={t("auth.passwordPlaceholder")}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button type="submit" className="btn-primary">
-                  {t("auth.submitLogin")}
+          </div>
+          <div>
+            <h1 className="auth-pitch-title">{t("auth.pitchTitle")}</h1>
+            <p className="auth-pitch-desc">{t("auth.pitchDesc")}</p>
+            <div className="auth-caps">
+              <span className="badge">SNIA PTS</span>
+              <span className="badge">512n / 512e / 4Kn</span>
+              <span className="badge">Multi-Runner</span>
+              <span className="badge accent">v{__ANVIL_WEB_VERSION__}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="auth-form-panel">
+          <div className="auth-form-head">
+            <h2>{t("auth.title")}</h2>
+            {ssoEnabled && <span className="badge badge-accent">SSO</span>}
+          </div>
+
+          {ssoEnabled && mode === "sso" && (
+            <div className="col" style={{ gap: 12 }}>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSsoLogin}
+                style={{ width: "100%", padding: "10px 18px", fontSize: 13.5 }}
+              >
+                {t("auth.ssoSignIn")}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={() => setMode("login")}
+                style={{ alignSelf: "center" }}
+              >
+                {t("auth.localAccount")}
+              </button>
+            </div>
+          )}
+
+          {(!ssoEnabled || mode !== "sso") && (
+            <>
+              <div className="auth-mode-tabs" role="tablist">
+                <button
+                  type="button"
+                  className={mode === "login" ? "is-active" : ""}
+                  onClick={() => setMode("login")}
+                >
+                  {t("auth.modeLogin")}
                 </button>
-                {error && <div className="badge badge-err">{error}</div>}
-              </form>
-            ) : (
-              <form onSubmit={submitToken} className="col">
-                <p className="dim" style={{ fontSize: 12 }}>{t("auth.description")}</p>
-                <input
-                  type="password"
-                  value={tokenValue}
-                  placeholder={t("auth.tokenPlaceholder")}
-                  onChange={(e) => setTokenValue(e.target.value)}
-                  autoFocus
-                />
-                <button type="submit" className="btn-primary">
-                  {t("auth.submit")}
+                <button
+                  type="button"
+                  className={mode === "token" ? "is-active" : ""}
+                  onClick={() => setMode("token")}
+                >
+                  {t("auth.modeToken")}
                 </button>
-                {error && <div className="badge badge-err">{error}</div>}
-              </form>
-            )}
-          </>
-        )}
-      </div>
-      <div style={{ textAlign: "center" }}>
-        <LanguageSwitcher />
+                {ssoEnabled && (
+                  <button type="button" onClick={() => setMode("sso")}>
+                    SSO
+                  </button>
+                )}
+              </div>
+
+              {mode === "login" ? (
+                <form onSubmit={submitLogin} className="col" style={{ gap: 10 }}>
+                  <p className="dim" style={{ fontSize: 12, margin: 0 }}>{t("auth.loginHelp")}</p>
+                  <input
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    placeholder={t("auth.usernamePlaceholder")}
+                    onChange={(e) => setUsername(e.target.value)}
+                    autoFocus
+                  />
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    placeholder={t("auth.passwordPlaceholder")}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button type="submit" className="btn-primary" style={{ padding: "8px 14px" }}>
+                    {t("auth.submitLogin")}
+                  </button>
+                  {error && <div className="badge badge-err" style={{ whiteSpace: "normal", borderRadius: "var(--r-sm)", padding: "6px 8px" }}>{error}</div>}
+                </form>
+              ) : (
+                <form onSubmit={submitToken} className="col" style={{ gap: 10 }}>
+                  <p className="dim" style={{ fontSize: 12, margin: 0 }}>{t("auth.description")}</p>
+                  <input
+                    type="password"
+                    value={tokenValue}
+                    placeholder={t("auth.tokenPlaceholder")}
+                    onChange={(e) => setTokenValue(e.target.value)}
+                    autoFocus
+                  />
+                  <button type="submit" className="btn-primary" style={{ padding: "8px 14px" }}>
+                    {t("auth.submit")}
+                  </button>
+                  {error && <div className="badge badge-err" style={{ whiteSpace: "normal", borderRadius: "var(--r-sm)", padding: "6px 8px" }}>{error}</div>}
+                </form>
+              )}
+            </>
+          )}
+
+          <div className="auth-footer-controls">
+            <LanguageSwitcher />
+            <ThemeButton />
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -181,6 +286,8 @@ function TokenGate({ onAuth }: { onAuth: () => void }) {
 export default function App() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+
   const [authenticated, setAuthenticated] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     const urlToken = params.get("token");
@@ -193,19 +300,61 @@ export default function App() {
     return !!getToken();
   });
 
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    const stored = localStorage.getItem("anvil-theme");
-    return stored === "light" ? "light" : "dark";
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === "1";
+    } catch {
+      return false;
+    }
   });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 900 : false,
+  );
+  const mainRef = useRef<HTMLElement | null>(null);
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasMobileOpenRef = useRef(false);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("anvil-theme", theme);
-  }, [theme]);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  }, [collapsed]);
 
-  function toggleTheme() {
-    setTheme((t) => (t === "dark" ? "light" : "dark"));
-  }
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia("(max-width: 900px)");
+    const sync = () => {
+      setIsMobile(mq.matches);
+      if (!mq.matches) setMobileOpen(false);
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    setMobileOpen(false);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (mobileOpen && isMobile) {
+      wasMobileOpenRef.current = true;
+      closeBtnRef.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setMobileOpen(false);
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    } else if (wasMobileOpenRef.current) {
+      wasMobileOpenRef.current = false;
+      menuBtnRef.current?.focus();
+    }
+  }, [mobileOpen, isMobile]);
 
   useEffect(() => {
     const handler = () => setAuthenticated(false);
@@ -237,133 +386,276 @@ export default function App() {
     navigate("/");
   }
 
+  const runners = statusQuery.data?.runners ?? [];
+  const onlineCount = runners.filter((r) => r.online).length;
+  const runnerConnected = statusQuery.data?.runner_connected === true;
+  const runnerTitle =
+    runners
+      .map((r) => `${r.name}: ${r.online ? t("runners.online") : t("runners.offline")}`)
+      .join("\n") || undefined;
+
+  const userInitials = (meQuery.data?.username ?? "AN").slice(0, 2).toUpperCase();
+
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <h1>
-          <span style={{ color: "var(--accent)" }}>■</span> {t("app.name")}
-        </h1>
+    <div
+      className={`layout${collapsed ? " is-collapsed" : ""}${mobileOpen ? " is-mobile-open" : ""}`}
+    >
+      <div className="drawer-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true" />
 
-        <div className="nav-group">
-          <div className="nav-group-label">Monitor</div>
-          <NavLink to="/" end>{t("nav.dashboard")}</NavLink>
-          <NavLink to="/system">{t("nav.system")}</NavLink>
-          <NavLink to="/runners">{t("nav.runners")}</NavLink>
-          {isAdmin && <NavLink to="/admin/audit-log">Audit log</NavLink>}
-        </div>
-
-        <div className="nav-group">
-          <div className="nav-group-label">Inventory</div>
-            <NavLink to="/devices">{t("nav.devices")}</NavLink>
-            <NavLink to="/models">{t("nav.models")}</NavLink>
-            <NavLink to="/inventory">Inventory</NavLink>
-        </div>
-
-        <div className="nav-group">
-          <div className="nav-group-label">Benchmark</div>
-          <NavLink to="/runs">{t("nav.runs")}</NavLink>
-          <NavLink to="/runs/new">{t("nav.newRun")}</NavLink>
-            <NavLink to="/compare">{t("nav.compare")}</NavLink>
-            <NavLink to="/profile-compare">Profile Compare</NavLink>
-        </div>
-
-        {isAdmin && (
-          <div className="nav-group">
-            <div className="nav-group-label">Access</div>
-            <NavLink to="/admin/users">{t("nav.users")}</NavLink>
-            <NavLink to="/admin/sso">{t("nav.sso")}</NavLink>
-            <NavLink to="/admin/schedules">Schedules</NavLink>
-          </div>
-        )}
-
-        <div style={{ marginTop: "auto", paddingTop: 16 }} className="col">
-          <div className="dim" style={{ fontSize: 12 }}>
-            {t("status.version")}:&nbsp;
-            <span className="mono" title="API version">
-              api&nbsp;{statusQuery.data?.version ?? "—"}
-            </span>
-            &nbsp;·&nbsp;
-            <span className="mono" title="Web UI version">
-              web&nbsp;{__ANVIL_WEB_VERSION__}
-            </span>
-          </div>
-          {meQuery.data && (
-            <div className="dim" style={{ fontSize: 12 }}>
-              {t("auth.signedInAs")}:&nbsp;
-              <span className="mono">{meQuery.data.username}</span>
-              &nbsp;
-              <span className={`badge ${meQuery.data.role === "admin" ? "badge-err" : meQuery.data.role === "operator" ? "badge-warn" : "badge"}`}>
-                {meQuery.data.role}
-              </span>
+      <aside
+        id="app-sidebar"
+        className="sidebar"
+        {...(isMobile && !mobileOpen ? ({ inert: "" } as Record<string, string>) : {})}
+      >
+        <div className="sidebar-brand">
+          <Link to="/" className="sidebar-brand-link" title={t("app.name")}>
+            <AnvilLogo size={28} />
+            <div className="sidebar-brand-text">
+              <span className="sidebar-brand-name">{t("app.name")}</span>
+              <span className="sidebar-brand-sub">{t("app.tagline")}</span>
             </div>
-          )}
-          <div className="dim" style={{ fontSize: 12 }}>
-            {t("status.runner")}:&nbsp;
-            <span
-              className={
-                statusQuery.data?.runner_connected ? "badge badge-ok" : "badge badge-err"
-              }
-              title={
-                statusQuery.data?.runners
-                  ?.map((r) => `${r.name}: ${r.online ? t("runners.online") : t("runners.offline")}`)
-                  .join("\n") || undefined
-              }
-            >
-              {statusQuery.data?.runner_connected
-                ? t("status.runnerConnected")
-                : t("status.runnerDisconnected")}
-            </span>
-            {statusQuery.data?.runners && statusQuery.data.runners.length > 0 && (
-              <span className="dim" style={{ fontSize: 11, marginLeft: 6 }}>
-                {t("status.runnersOnline", {
-                  online: statusQuery.data.runners.filter((r) => r.online).length,
-                  total: statusQuery.data.runners.length,
-                })}
-              </span>
+          </Link>
+          <button
+            type="button"
+            className="icon-btn collapse-toggle-btn"
+            onClick={() => setCollapsed((c) => !c)}
+            title={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
+            aria-label={collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
+          >
+            {collapsed ? <PanelLeftOpen size={14} strokeWidth={1.75} /> : <PanelLeftClose size={14} strokeWidth={1.75} />}
+          </button>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="icon-btn mobile-close-btn"
+            onClick={() => setMobileOpen(false)}
+            aria-label={t("nav.closeMenu")}
+          >
+            <X size={14} strokeWidth={1.75} />
+          </button>
+        </div>
+
+        <nav className="sidebar-nav" aria-label={t("nav.mainNavigation")}>
+          <div className="nav-group">
+            <div className="nav-group-label">{t("nav.groupMonitor")}</div>
+            <NavLink to="/" end className="nav-link" title={t("nav.dashboard")}>
+              <LayoutDashboard size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.dashboard")}</span>
+            </NavLink>
+            <NavLink to="/system" className="nav-link" title={t("nav.system")}>
+              <Activity size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.system")}</span>
+            </NavLink>
+            <NavLink to="/runners" className="nav-link" title={t("nav.runners")}>
+              <Server size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.runners")}</span>
+              {runners.length > 0 && (
+                <span className={`nav-count${onlineCount < runners.length ? " is-warn" : ""}`}>
+                  {onlineCount}/{runners.length}
+                </span>
+              )}
+            </NavLink>
+            {isAdmin && (
+              <NavLink to="/admin/audit-log" className="nav-link" title={t("nav.auditLog")}>
+                <FileText size={16} strokeWidth={1.75} />
+                <span className="nav-link-text">{t("nav.auditLog")}</span>
+              </NavLink>
             )}
           </div>
-          {statusQuery.data?.simulation_mode && (
-            <div className="badge badge-warn">{t("status.simulation")}</div>
+
+          <div className="nav-group">
+            <div className="nav-group-label">{t("nav.groupInventory")}</div>
+            <NavLink to="/devices" className="nav-link" title={t("nav.devices")}>
+              <HardDrive size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.devices")}</span>
+              {(statusQuery.data?.device_count ?? 0) > 0 && (
+                <span className="nav-count">{statusQuery.data?.device_count}</span>
+              )}
+            </NavLink>
+            <NavLink to="/models" className="nav-link" title={t("nav.models")}>
+              <Box size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.models")}</span>
+            </NavLink>
+            <NavLink to="/inventory" className="nav-link" title={t("nav.inventory")}>
+              <LayoutGrid size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.inventory")}</span>
+            </NavLink>
+          </div>
+
+          <div className="nav-group">
+            <div className="nav-group-label">{t("nav.groupBenchmark")}</div>
+            <NavLink to="/runs" end className="nav-link" title={t("nav.runs")}>
+              <TrendingUp size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.runs")}</span>
+              {(statusQuery.data?.running_count ?? 0) > 0 && (
+                <span className="nav-count is-live">{statusQuery.data?.running_count}</span>
+              )}
+            </NavLink>
+            <NavLink to="/runs/new" className="nav-link" title={t("nav.newRun")}>
+              <PlusCircle size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.newRun")}</span>
+            </NavLink>
+            <NavLink to="/compare" className="nav-link" title={t("nav.compare")}>
+              <BarChart3 size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.compare")}</span>
+            </NavLink>
+            <NavLink to="/profile-compare" className="nav-link" title={t("nav.profileCompare")}>
+              <LineChart size={16} strokeWidth={1.75} />
+              <span className="nav-link-text">{t("nav.profileCompare")}</span>
+            </NavLink>
+          </div>
+
+          {isAdmin && (
+            <div className="nav-group">
+              <div className="nav-group-label">{t("nav.groupAccess")}</div>
+              <NavLink to="/admin/users" className="nav-link" title={t("nav.users")}>
+                <UsersIcon size={16} strokeWidth={1.75} />
+                <span className="nav-link-text">{t("nav.users")}</span>
+              </NavLink>
+              <NavLink to="/admin/sso" className="nav-link" title={t("nav.sso")}>
+                <ShieldCheck size={16} strokeWidth={1.75} />
+                <span className="nav-link-text">{t("nav.sso")}</span>
+              </NavLink>
+              <NavLink to="/admin/schedules" className="nav-link" title={t("nav.schedules")}>
+                <CalendarClock size={16} strokeWidth={1.75} />
+                <span className="nav-link-text">{t("nav.schedules")}</span>
+              </NavLink>
+            </div>
           )}
-          <div className="row" style={{ gap: 4, alignItems: "center" }}>
-            <LanguageSwitcher />
-            <button onClick={toggleTheme} title="Toggle dark/light theme" style={{ fontSize: 13, padding: "4px 8px" }}>
-              {theme === "dark" ? "☀" : "☾"}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-footer-expanded col" style={{ gap: 8 }}>
+            <Link to="/runners" className="runner-pill" title={runnerTitle}>
+              <span className="runner-pill-left">
+                <StatusDot tone={runnerConnected ? "ok" : "err"} pulse={runnerConnected} />
+                <span>
+                  {runnerConnected ? t("status.runnerConnected") : t("status.runnerDisconnected")}
+                </span>
+              </span>
+              {runners.length > 0 && (
+                <span className="runner-pill-meta">
+                  {t("status.runnersOnline", { online: onlineCount, total: runners.length })}
+                </span>
+              )}
+            </Link>
+
+            {statusQuery.data?.simulation_mode && (
+              <div className="badge badge-warn" style={{ justifyContent: "center" }}>
+                {t("status.simulation")}
+              </div>
+            )}
+
+            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+              <LanguageSwitcher />
+              <ThemeButton />
+            </div>
+
+            {meQuery.data && (
+              <div className="user-row">
+                <div className="user-meta" title={`${meQuery.data.username} (${meQuery.data.role})`}>
+                  <div className="user-avatar">{userInitials}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="user-name">{meQuery.data.username}</div>
+                    <div className="user-role">{meQuery.data.role}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={signOut}
+                  title={t("common.signOut")}
+                  aria-label={t("common.signOut")}
+                >
+                  <LogOut size={14} strokeWidth={1.85} />
+                </button>
+              </div>
+            )}
+
+            <div className="version-row">
+              <span title="API version">api {statusQuery.data?.version ?? "—"}</span>
+              <span title="Web UI version">web {__ANVIL_WEB_VERSION__}</span>
+            </div>
+          </div>
+
+          <div className="sidebar-footer-compact">
+            <Link to="/runners" title={runnerTitle} style={{ padding: 4 }}>
+              <StatusDot tone={runnerConnected ? "ok" : "err"} pulse={runnerConnected} />
+            </Link>
+            <LanguageSwitcher compact />
+            <ThemeButton compact />
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={signOut}
+              title={t("common.signOut")}
+              aria-label={t("common.signOut")}
+            >
+              <LogOut size={14} strokeWidth={1.85} />
             </button>
           </div>
-          <button onClick={signOut}>{t("common.signOut")}</button>
         </div>
       </aside>
-      <main className="main">
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/devices" element={<Devices />} />
-          <Route path="/devices/:id" element={<DeviceDetail />} />
-          <Route path="/runs" element={<Runs />} />
-          <Route path="/runs/new" element={<NewRun />} />
-          <Route path="/runs/:id" element={<RunDetail />} />
-          <Route path="/models" element={<Models />} />
-          <Route path="/models/:slug" element={<ModelDetail />} />
-          <Route path="/compare" element={<Compare />} />
-          <Route path="/profile-compare" element={<ProfileCompare />} />
-          <Route path="/system" element={<System />} />
-          <Route path="/runners" element={<Runners />} />
-          <Route path="/inventory" element={<Inventory />} />
-          {isAdmin && <Route path="/admin/users" element={<Users />} /> }
-          {isAdmin && <Route path="/admin/sso" element={<Sso />} /> }
-          {isAdmin && <Route path="/admin/audit-log" element={<AuditLog />} /> }
-          {isAdmin && <Route path="/admin/schedules" element={<Schedules />} /> }
-          <Route
-            path="*"
-            element={
-              <div>
-                <h2>404</h2>
-                <Link to="/">Home</Link>
-              </div>
-            }
-          />
-        </Routes>
-      </main>
+
+      <div className="main-shell">
+        <header className="mobile-header">
+          <div className="row" style={{ alignItems: "center", gap: 10 }}>
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="icon-btn"
+              onClick={() => setMobileOpen(true)}
+              aria-label={t("nav.openMenu")}
+              aria-expanded={mobileOpen}
+              aria-controls="app-sidebar"
+            >
+              <Menu size={16} strokeWidth={1.75} />
+            </button>
+            <Link to="/" className="row" style={{ alignItems: "center", gap: 8, color: "var(--fg)", textDecoration: "none" }}>
+              <AnvilLogo size={24} />
+              <span style={{ fontWeight: 700, fontSize: 14 }}>{t("app.name")}</span>
+            </Link>
+          </div>
+          <div className="row" style={{ alignItems: "center", gap: 6 }}>
+            <StatusDot tone={runnerConnected ? "ok" : "err"} />
+            <ThemeButton compact />
+          </div>
+        </header>
+
+        <main className="main" ref={mainRef}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/devices" element={<Devices />} />
+            <Route path="/devices/:id" element={<DeviceDetail />} />
+            <Route path="/runs" element={<Runs />} />
+            <Route path="/runs/new" element={<NewRun />} />
+            <Route path="/runs/:id" element={<RunDetail />} />
+            <Route path="/models" element={<Models />} />
+            <Route path="/models/:slug" element={<ModelDetail />} />
+            <Route path="/compare" element={<Compare />} />
+            <Route path="/profile-compare" element={<ProfileCompare />} />
+            <Route path="/system" element={<System />} />
+            <Route path="/runners" element={<Runners />} />
+            <Route path="/inventory" element={<Inventory />} />
+            {isAdmin && <Route path="/admin/users" element={<Users />} />}
+            {isAdmin && <Route path="/admin/sso" element={<Sso />} />}
+            {isAdmin && <Route path="/admin/audit-log" element={<AuditLog />} />}
+            {isAdmin && <Route path="/admin/schedules" element={<Schedules />} />}
+            <Route
+              path="*"
+              element={
+                <div className="card" style={{ maxWidth: 420, margin: "40px auto", textAlign: "center" }}>
+                  <h2>404</h2>
+                  <p className="dim">{t("common.pageNotFound")}</p>
+                  <Link to="/" className="btn btn-primary">
+                    {t("nav.dashboard")}
+                  </Link>
+                </div>
+              }
+            />
+          </Routes>
+        </main>
+      </div>
     </div>
   );
 }

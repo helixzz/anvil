@@ -7,9 +7,13 @@ import { api } from "@/api";
 import { humanBps, humanIops, humanNs } from "@/lib/format";
 import { MultiSelect, type MultiSelectOption } from "@/components/MultiSelect";
 import Plot3DBars from "@/components/Plot3DBars";
-
-const PALETTE = ["#60a5fa", "#f4a340", "#4ade80", "#c084fc", "#f87171", "#22d3ee", "#facc15", "#a78bfa"];
-const HEATMAP_COLORS = ["#0c1426", "#1e3a5f", "#2563eb", "#3b82f6", "#60a5fa", "#fbbf24", "#f97316", "#ef4444"];
+import {
+  chartTooltipStyle,
+  contrastTextForHex,
+  escapeHtml,
+  sampleRampColor,
+  useChartPalette,
+} from "@/lib/chartTheme";
 
 const LS_PROFILE = "anvil.profileCompare.profile";
 const LS_DEVICES = "anvil.profileCompare.devices";
@@ -283,6 +287,7 @@ export default function ProfileCompare() {
 
 function SampleSummary({ series }: { series: Series[] }) {
   const { t } = useTranslation();
+  const palette = useChartPalette();
   const isModel = series[0]?.kind === "model";
   return (
     <div className="card">
@@ -290,6 +295,7 @@ function SampleSummary({ series }: { series: Series[] }) {
       <div className="dim" style={{ fontSize: 12, marginBottom: 10 }}>
         {isModel ? t("profileCompare.medianNoteModel") : t("profileCompare.medianNoteDevice")}
       </div>
+      <div className="table-scroll">
       <table>
         <thead>
           <tr>
@@ -303,7 +309,7 @@ function SampleSummary({ series }: { series: Series[] }) {
           {series.map((s, i) => (
             <tr key={s.key}>
               <td>
-                <span style={{ color: PALETTE[i % PALETTE.length], marginRight: 6 }}>■</span>
+                <span style={{ color: palette.series[i % palette.series.length], marginRight: 6 }}>■</span>
                 {seriesLabel(s)}
                 {s.units && (
                   <div className="dim mono" style={{ fontSize: 10, marginTop: 2 }}>
@@ -325,6 +331,7 @@ function SampleSummary({ series }: { series: Series[] }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -457,6 +464,7 @@ function Chart3DSection({
   series: Series[];
   t: (k: string) => string;
 }) {
+  const palette = useChartPalette();
   const devices = series.map((dev, devIdx) => {
     const devLabel = seriesLabel(dev);
     const matrix: (number | null)[][] = xDim.values.map((xv) =>
@@ -472,7 +480,7 @@ function Chart3DSection({
     );
     return {
       name: devLabel,
-      color: PALETTE[devIdx % PALETTE.length],
+      color: palette.series[devIdx % palette.series.length],
       matrix,
     };
   });
@@ -505,6 +513,7 @@ function HeatmapRow({
   series: Series[];
   t: (k: string) => string;
 }) {
+  const palette = useChartPalette();
   const allValues: number[] = [];
   series.forEach((dev) => {
     dev.points.forEach((p) => {
@@ -529,7 +538,7 @@ function HeatmapRow({
           <DeviceHeatmap
             key={dev.key}
             device={dev}
-            devColor={PALETTE[devIdx % PALETTE.length]}
+            devColor={palette.series[devIdx % palette.series.length]}
             xDim={xDim}
             yDim={yDim}
             metric={metric}
@@ -559,7 +568,9 @@ function DeviceHeatmap({
   t: (k: string) => string;
   title: string;
 }) {
+  const palette = useChartPalette();
   const devLabel = seriesLabel(device);
+  const heatColors = palette.heatmap;
 
   const data: [number, number, number | "-"][] = [];
   xDim.values.forEach((xv, xi) => {
@@ -574,26 +585,36 @@ function DeviceHeatmap({
     });
   });
 
+  const rangeSpan = max - min;
+  const styledData = data.map(([xi, yi, val]) => {
+    if (val === "-") return { value: [xi, yi, "-"] };
+    const ratio = rangeSpan > 0 ? (val - min) / rangeSpan : 0.5;
+    const cellColor = sampleRampColor(heatColors, ratio);
+    return {
+      value: [xi, yi, val],
+      label: { color: contrastTextForHex(cellColor) },
+    };
+  });
+
   const option = {
     animation: false,
+    textStyle: { fontFamily: palette.fontSans },
     title: {
       text: devLabel,
-      textStyle: { color: devColor, fontSize: 12, fontWeight: 500 },
+      textStyle: { color: devColor, fontSize: 12, fontWeight: 600 },
       left: "center",
       top: 4,
     },
     tooltip: {
       position: "top",
-      backgroundColor: "#111a2e",
-      borderColor: "#233256",
-      textStyle: { color: "#e2e8f0", fontSize: 11 },
+      ...chartTooltipStyle(palette),
       formatter: (p: any) => {
         const xv = xDim.values[p.value[0]];
         const yv = yDim.values[p.value[1]];
         const v = p.value[2];
         const pt = findPoint(device, xDim.key, xv, yDim.key, yv);
         const range = spreadText(t, device, pt, metric, formatter);
-        return `<b>${devLabel}</b><br/>${dimLabel(t, xDim.key)}: ${xv}<br/>${dimLabel(t, yDim.key)}: ${yv}<br/>${title}: ${v === "-" ? "—" : formatter(v)}${range ? `<br/><span style="color:#94a3b8">${range}</span>` : ""}`;
+        return `<b>${escapeHtml(devLabel)}</b><br/>${escapeHtml(dimLabel(t, xDim.key))}: ${escapeHtml(xv)}<br/>${escapeHtml(dimLabel(t, yDim.key))}: ${escapeHtml(yv)}<br/>${escapeHtml(title)}: ${v === "-" ? "—" : escapeHtml(formatter(v))}${range ? `<br/><span style="color:${palette.textDim}">${escapeHtml(range)}</span>` : ""}`;
       },
     },
     grid: { top: 36, bottom: 64, left: 64, right: 16 },
@@ -603,9 +624,9 @@ function DeviceHeatmap({
       name: dimLabel(t, xDim.key),
       nameLocation: "middle",
       nameGap: 28,
-      nameTextStyle: { color: "#cbd5e1", fontSize: 11, fontWeight: 500 },
-      axisLine: { lineStyle: { color: "#233256" } },
-      axisLabel: { color: "#94a3b8", fontSize: 10 },
+      nameTextStyle: { color: palette.text, fontSize: 11, fontWeight: 500 },
+      axisLine: { lineStyle: { color: palette.axis } },
+      axisLabel: { color: palette.textDim, fontSize: 10, fontFamily: palette.fontMono },
       splitArea: { show: false },
     },
     yAxis: {
@@ -615,9 +636,9 @@ function DeviceHeatmap({
       nameLocation: "middle",
       nameGap: 40,
       nameRotate: 90,
-      nameTextStyle: { color: "#cbd5e1", fontSize: 11, fontWeight: 500 },
-      axisLine: { lineStyle: { color: "#233256" } },
-      axisLabel: { color: "#94a3b8", fontSize: 10 },
+      nameTextStyle: { color: palette.text, fontSize: 11, fontWeight: 500 },
+      axisLine: { lineStyle: { color: palette.axis } },
+      axisLabel: { color: palette.textDim, fontSize: 10, fontFamily: palette.fontMono },
       splitArea: { show: false },
     },
     visualMap: {
@@ -629,26 +650,26 @@ function DeviceHeatmap({
       bottom: 4,
       itemWidth: 12,
       itemHeight: 80,
-      textStyle: { color: "#94a3b8", fontSize: 9 },
+      textStyle: { color: palette.textDim, fontSize: 9, fontFamily: palette.fontMono },
       formatter: (v: number) => formatter(v),
-      inRange: { color: HEATMAP_COLORS },
+      inRange: { color: heatColors },
     },
     series: [
       {
         name: devLabel,
         type: "heatmap",
-        data,
+        data: styledData,
         label: {
           show: true,
           fontSize: 9,
-          color: "#fff",
+          fontFamily: palette.fontMono,
           formatter: (p: any) => (p.value[2] === "-" ? "" : compactFormat(p.value[2], metric)),
         },
         emphasis: {
           itemStyle: {
             shadowBlur: 8,
-            shadowColor: "rgba(0,0,0,0.5)",
-            borderColor: "#fff",
+            shadowColor: "rgba(0,0,0,0.35)",
+            borderColor: palette.text,
             borderWidth: 1,
           },
         },
@@ -687,6 +708,7 @@ function Chart2D({
   series: Series[];
   t: (k: string) => string;
 }) {
+  const palette = useChartPalette();
   const echartsSeries = series.map((dev, devIdx) => {
     const devLabel = seriesLabel(dev);
     const data = xDim.values.map((xv) => {
@@ -700,32 +722,31 @@ function Chart2D({
       symbol: "circle",
       symbolSize: 5,
       lineStyle: { width: 2 },
-      itemStyle: { color: PALETTE[devIdx % PALETTE.length] },
+      itemStyle: { color: palette.series[devIdx % palette.series.length] },
       data,
     };
   });
 
   const option = {
     animation: false,
-    title: { text: title, textStyle: { color: "var(--fg)", fontSize: 13 }, left: "center", top: 4 },
+    textStyle: { fontFamily: palette.fontSans },
+    title: { text: title, textStyle: { color: palette.text, fontSize: 13, fontWeight: 600 }, left: "center", top: 4 },
     tooltip: {
       trigger: "axis" as const,
-      backgroundColor: "#111a2e",
-      borderColor: "#233256",
-      textStyle: { color: "#e2e8f0", fontSize: 11 },
+      ...chartTooltipStyle(palette),
       formatter: (params: { axisValue: string; seriesIndex: number; marker: string; value: number | null }[]) => {
         const xv = params[0]?.axisValue ?? "";
         const lines = params.map((p) => {
           const s = series[p.seriesIndex];
           const range = spreadText(t, s, findPoint(s, xDim.key, xv), metric, formatter);
-          return `${p.marker}${seriesLabel(s)}: <b>${p.value == null ? "—" : formatter(p.value)}</b>${
-            range ? ` <span style="color:#94a3b8">${range}</span>` : ""
+          return `${p.marker}${escapeHtml(seriesLabel(s))}: <b>${p.value == null ? "—" : escapeHtml(formatter(p.value))}</b>${
+            range ? ` <span style="color:${palette.textDim}">${escapeHtml(range)}</span>` : ""
           }`;
         });
-        return [`${dimLabel(t, xDim.key)}: ${xv}`, ...lines].join("<br/>");
+        return [`${escapeHtml(dimLabel(t, xDim.key))}: ${escapeHtml(xv)}`, ...lines].join("<br/>");
       },
     },
-    legend: { bottom: 0, textStyle: { color: "#94a3b8", fontSize: 10 }, type: "scroll" },
+    legend: { bottom: 0, textStyle: { color: palette.textDim, fontSize: 10 }, type: "scroll" },
     grid: { top: 50, bottom: 60, left: 80, right: 24 },
     xAxis: {
       type: "category" as const,
@@ -733,9 +754,9 @@ function Chart2D({
       name: dimLabel(t, xDim.key),
       nameLocation: "middle" as const,
       nameGap: 30,
-      nameTextStyle: { color: "#cbd5e1", fontSize: 12, fontWeight: 500 },
-      axisLine: { lineStyle: { color: "#233256" } },
-      axisLabel: { color: "#94a3b8", fontSize: 11 },
+      nameTextStyle: { color: palette.text, fontSize: 12, fontWeight: 500 },
+      axisLine: { lineStyle: { color: palette.axis } },
+      axisLabel: { color: palette.textDim, fontSize: 11, fontFamily: palette.fontMono },
     },
     yAxis: {
       type: "value" as const,
@@ -743,10 +764,10 @@ function Chart2D({
       nameLocation: "middle" as const,
       nameGap: 60,
       nameRotate: 90,
-      nameTextStyle: { color: "#cbd5e1", fontSize: 12, fontWeight: 500 },
-      axisLine: { lineStyle: { color: "#233256" } },
-      axisLabel: { color: "#94a3b8", formatter: (v: number) => formatter(v), fontSize: 11 },
-      splitLine: { lineStyle: { color: "#1a2440" } },
+      nameTextStyle: { color: palette.text, fontSize: 12, fontWeight: 500 },
+      axisLine: { lineStyle: { color: palette.axis } },
+      axisLabel: { color: palette.textDim, fontFamily: palette.fontMono, formatter: (v: number) => formatter(v), fontSize: 11 },
+      splitLine: { lineStyle: { color: palette.grid } },
     },
     series: echartsSeries,
   };

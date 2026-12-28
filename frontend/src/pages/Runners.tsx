@@ -109,16 +109,14 @@ export default function Runners() {
       </div>
 
       {pinned && (
-        <div className="card" style={{ borderColor: "#78350f", background: "rgba(66, 32, 6, 0.35)" }}>
-          <h3 style={{ margin: 0, color: "#fde68a" }}>{t("runners.pinnedTitle")}</h3>
-          <div className="dim" style={{ fontSize: 12, marginTop: 6 }}>
-            {t("runners.pinnedHelp")}
-          </div>
-          <div className="mono" style={{ fontSize: 13, marginTop: 8, wordBreak: "break-all" }}>
+        <div className="banner banner-warn" style={{ flexDirection: "column", gap: 8 }}>
+          <div className="banner-title">{t("runners.pinnedTitle")}</div>
+          <div className="banner-desc">{t("runners.pinnedHelp")}</div>
+          <div className="code-block" style={{ wordBreak: "break-all" }}>
             {pinned.name}: {pinned.fingerprint}
           </div>
-          <div style={{ marginTop: 8 }}>
-            <button onClick={() => setPinned(null)} style={{ fontSize: 12 }}>
+          <div>
+            <button onClick={() => setPinned(null)} className="btn-sm">
               OK
             </button>
           </div>
@@ -177,6 +175,7 @@ export default function Runners() {
         <div className="card dim">{t("runners.noRunners")}</div>
       ) : (
         <div className="card">
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -287,6 +286,7 @@ export default function Runners() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

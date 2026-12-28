@@ -59,7 +59,7 @@ export function PhysicalLocationCard({ deviceId }: { deviceId: string }) {
         <LabeledInput label="Port" value={port} onChange={setPort} placeholder="J1" />
       </div>
       <div style={{ marginTop: 8 }}>
-        <label style={{ display: "block", fontSize: 11, color: "#94a3b8" }}>Notes</label>
+        <label style={{ display: "block", fontSize: 11, color: "var(--fg-dim)", marginBottom: 4 }}>Notes</label>
         <input
           type="text"
           value={notes}
@@ -72,9 +72,9 @@ export function PhysicalLocationCard({ deviceId }: { deviceId: string }) {
         <button onClick={() => save.mutate()} disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save location"}
         </button>
-        {save.isSuccess && <span style={{ color: "#4ade80", fontSize: 12 }}>Saved</span>}
+        {save.isSuccess && <span className="tone-ok" style={{ fontSize: 12 }}>Saved</span>}
         {save.isError && (
-          <span style={{ color: "#f87171", fontSize: 12 }}>
+          <span className="tone-err" style={{ fontSize: 12 }}>
             {(save.error as Error).message}
           </span>
         )}
@@ -96,7 +96,7 @@ function LabeledInput({
 }) {
   return (
     <div>
-      <label style={{ display: "block", fontSize: 11, color: "#94a3b8" }}>{label}</label>
+      <label style={{ display: "block", fontSize: 11, color: "var(--fg-dim)", marginBottom: 4 }}>{label}</label>
       <input
         type="text"
         value={value}

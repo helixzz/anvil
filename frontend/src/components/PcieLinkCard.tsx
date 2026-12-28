@@ -78,8 +78,7 @@ export function PcieLinkCard({
           <tr>
             <td className="mono">{t("pcie.status")}</td>
             <td
-              className="mono"
-              style={pcie.degraded ? { color: "#fde68a" } : undefined}
+              className={`mono${pcie.degraded ? " tone-warn" : ""}`}
             >
               {fmtLink(st.pcie_gen, st.speed_gt, st.width)}
               {pcie.speed_degraded && (

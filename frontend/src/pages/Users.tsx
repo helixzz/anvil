@@ -113,6 +113,7 @@ export default function Users() {
         ) : !users.data || users.data.length === 0 ? (
           <div className="dim">{t("admin.noUsers")}</div>
         ) : (
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -182,6 +183,7 @@ export default function Users() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

@@ -108,7 +108,7 @@ export function MultiSelect({
             borderRadius: 6,
             maxHeight: 420,
             overflow: "auto",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+            boxShadow: "var(--shadow-pop)",
           }}
         >
           <div

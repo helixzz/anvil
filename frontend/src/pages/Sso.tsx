@@ -148,6 +148,7 @@ export default function Sso() {
             {config.mappings.length === 0 ? (
               <div className="dim">{t("sso.noMappings")}</div>
             ) : (
+              <div className="table-scroll">
               <table>
                 <thead>
                   <tr>
@@ -188,6 +189,7 @@ export default function Sso() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
 

@@ -1,6 +1,8 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import ReactECharts from "echarts-for-react";
 import { humanNs } from "@/lib/format";
+import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
 
 export interface HistBin {
   bin_ns: number;
@@ -24,22 +26,24 @@ interface Props {
   height?: number;
 }
 
-const DIRECTION_COLOR: Record<string, string> = {
-  read: "#60a5fa",
-  write: "#f4a340",
-};
-
 export function LatencyHistogramChart({
   title,
   directions,
   mode,
   height = 300,
 }: Props) {
+  const { t } = useTranslation();
+  const palette = useChartPalette();
+  const dirColor: Record<string, string> = useMemo(
+    () => ({ read: palette.read, write: palette.write }),
+    [palette.read, palette.write],
+  );
+
   const series = useMemo(() => {
     const arr: unknown[] = [];
     for (const [direction, data] of Object.entries(directions)) {
       if (!data.total_ios) continue;
-      const color = DIRECTION_COLOR[direction] || "#94a3b8";
+      const color = dirColor[direction] || palette.textDim;
       if (mode === "pdf") {
         const total = data.total_ios;
         const points = data.histogram.map((b) => [b.bin_ns, b.count / total]);
@@ -50,7 +54,7 @@ export function LatencyHistogramChart({
           smooth: false,
           sampling: "lttb",
           lineStyle: { color, width: 2 },
-          areaStyle: { color, opacity: 0.15 },
+          areaStyle: { color, opacity: 0.14 },
           data: points,
         });
       } else {
@@ -68,34 +72,36 @@ export function LatencyHistogramChart({
       }
     }
     return arr;
-  }, [directions, mode]);
+  }, [directions, mode, dirColor, palette.textDim]);
 
   const yAxis =
     mode === "pdf"
       ? {
           type: "value" as const,
-          name: "probability",
-          nameTextStyle: { color: "#94a3b8" },
-          axisLine: { lineStyle: { color: "#233256" } },
+          name: t("runs.probability", "Probability"),
+          nameTextStyle: { color: palette.textDim },
+          axisLine: { lineStyle: { color: palette.axis } },
           axisLabel: {
-            color: "#94a3b8",
+            color: palette.textDim,
+            fontFamily: palette.fontMono,
             formatter: (v: number) => v.toExponential(1),
           },
-          splitLine: { lineStyle: { color: "#1a2440" } },
+          splitLine: { lineStyle: { color: palette.grid } },
         }
       : {
           type: mode === "exceedance" ? ("log" as const) : ("value" as const),
           name: mode === "cdf" ? "P(latency ≤ x)" : "P(latency > x)",
-          nameTextStyle: { color: "#94a3b8" },
+          nameTextStyle: { color: palette.textDim },
           min: mode === "exceedance" ? 1e-6 : 0,
           max: 1,
-          axisLine: { lineStyle: { color: "#233256" } },
+          axisLine: { lineStyle: { color: palette.axis } },
           axisLabel: {
-            color: "#94a3b8",
+            color: palette.textDim,
+            fontFamily: palette.fontMono,
             formatter: (v: number) =>
               mode === "exceedance" ? v.toExponential(0) : v.toFixed(2),
           },
-          splitLine: { lineStyle: { color: "#1a2440" } },
+          splitLine: { lineStyle: { color: palette.grid } },
         };
 
   return (
@@ -105,37 +111,34 @@ export function LatencyHistogramChart({
       lazyUpdate
       option={{
         animation: false,
-        textStyle: { fontFamily: "inherit" },
+        textStyle: { fontFamily: palette.fontSans },
         grid: { top: 48, right: 24, bottom: 40, left: 80 },
         title: {
           text: title,
           left: 8,
           top: 4,
-          textStyle: { color: "#e2e8f0", fontSize: 13, fontWeight: 500 },
+          textStyle: { color: palette.text, fontSize: 13, fontWeight: 600 },
         },
         tooltip: {
           trigger: "axis",
-          backgroundColor: "#111a2e",
-          borderColor: "#233256",
-          textStyle: { color: "#e2e8f0" },
+          ...chartTooltipStyle(palette),
           valueFormatter: (v: number) =>
             mode === "pdf" ? v.toExponential(3) : v.toFixed(6),
         },
         legend: {
-          data: series.map(
-            (s) => (s as { name: string }).name,
-          ),
-          textStyle: { color: "#94a3b8" },
+          data: series.map((s) => (s as { name: string }).name),
+          textStyle: { color: palette.textDim },
           top: 24,
         },
         xAxis: {
           type: "log",
           logBase: 10,
           name: "latency",
-          nameTextStyle: { color: "#94a3b8" },
-          axisLine: { lineStyle: { color: "#233256" } },
+          nameTextStyle: { color: palette.textDim },
+          axisLine: { lineStyle: { color: palette.axis } },
           axisLabel: {
-            color: "#94a3b8",
+            color: palette.textDim,
+            fontFamily: palette.fontMono,
             formatter: (v: number) => humanNs(v),
           },
         },

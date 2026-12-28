@@ -101,7 +101,7 @@ export default function Plot3DBars({
 
   return (
     <div ref={containerRef} style={{ width: "100%", position: "relative" }}>
-      <div className="row" style={{ gap: 12, fontSize: 11, color: "#94a3b8", marginBottom: 8, alignItems: "center" }}>
+      <div className="row" style={{ gap: 12, fontSize: 11, color: "var(--fg-dim)", marginBottom: 8, alignItems: "center" }}>
         <span>↻ {Math.round(rotY)}°</span>
         <span>↕ {Math.round(rotX)}°</span>
         <button
@@ -132,7 +132,7 @@ export default function Plot3DBars({
           />
         )}
         {scene.axes.map((line, i) => (
-          <line key={`axis-${i}`} x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} stroke="#334155" strokeWidth={1} />
+          <line key={`axis-${i}`} x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} stroke="var(--chart-axis)" strokeWidth={1} />
         ))}
         {scene.surfaces.map((q, i) => (
           <polygon
@@ -158,7 +158,7 @@ export default function Plot3DBars({
             key={`tick-${i}`}
             x={tk.pos.x}
             y={tk.pos.y}
-            fill={tk.bold ? "#cbd5e1" : "#94a3b8"}
+            fill={tk.bold ? "var(--fg)" : "var(--fg-dim)"}
             fontSize={tk.bold ? 12 : 10}
             fontWeight={tk.bold ? 500 : 400}
             textAnchor={tk.anchor}
@@ -174,11 +174,12 @@ export default function Plot3DBars({
             position: "absolute",
             left: hover.x + 12,
             top: hover.y + 12,
-            background: "#111a2e",
-            border: "1px solid #233256",
-            borderRadius: 4,
+            background: "var(--chart-tooltip-bg)",
+            border: "1px solid var(--chart-tooltip-border)",
+            borderRadius: "var(--r-sm)",
             padding: "6px 10px",
-            color: "#e2e8f0",
+            color: "var(--chart-text)",
+            boxShadow: "var(--shadow-pop)",
             fontSize: 11,
             pointerEvents: "none",
             zIndex: 10,
@@ -195,7 +196,7 @@ export default function Plot3DBars({
         {devices.map((d) => (
           <span key={d.name} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <span style={{ width: 16, height: 10, background: d.color, opacity: 0.78, display: "inline-block", borderRadius: 2 }} />
-            <span style={{ color: "#cbd5e1" }}>{d.name}</span>
+            <span style={{ color: "var(--fg-2)" }}>{d.name}</span>
           </span>
         ))}
       </div>
@@ -315,8 +316,8 @@ function buildScene(
   const floor: Quad = {
     pts: basePts.map((b) => b.p),
     depth: (basePts[0].t.z + basePts[1].t.z + basePts[2].t.z + basePts[3].t.z) / 4,
-    fill: "#0c1426",
-    stroke: "#1e293b",
+    fill: "var(--bg-inset)",
+    stroke: "var(--border)",
     opacity: 0.85,
   };
 

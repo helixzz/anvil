@@ -263,6 +263,7 @@ export default function NewRun() {
                     · <span className="mono">{p.phases.length} phases</span>
                   </div>
                   {selectedProfiles.length <= 2 && (
+                    <div className="table-scroll">
                     <table>
                       <thead>
                         <tr>
@@ -282,6 +283,7 @@ export default function NewRun() {
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   )}
                 </div>
               ))}
@@ -293,37 +295,35 @@ export default function NewRun() {
               className="card"
               style={{
                 background: compatWarnings.some((w) => w.severity === "error")
-                  ? "rgba(127, 29, 29, 0.25)"
+                  ? "var(--danger-soft)"
                   : compatWarnings.some((w) => w.severity === "warning")
-                    ? "rgba(217, 119, 6, 0.14)"
-                    : "rgba(37, 99, 235, 0.12)",
+                    ? "var(--warn-soft)"
+                    : "var(--info-soft)",
                 border: `1px solid ${
                   compatWarnings.some((w) => w.severity === "error")
-                    ? "#991b1b"
+                    ? "var(--danger-border)"
                     : compatWarnings.some((w) => w.severity === "warning")
-                      ? "#b45309"
-                      : "#1d4ed8"
+                      ? "var(--warn-border)"
+                      : "var(--info-border)"
                 }`,
                 fontSize: 12,
               }}
             >
-              <div style={{ fontWeight: 600, color: "#fde68a", marginBottom: 6 }}>
+              <div style={{ fontWeight: 600, color: "var(--warn)", marginBottom: 6 }}>
                 ⚠ {t("newRun.compatWarningTitle", { count: compatWarnings.length })}
               </div>
               <div className="col" style={{ gap: 4 }}>
                 {compatWarnings.map((w) => (
                   <div
                     key={`${w.device.id}-${w.profile.name}-${w.severity}`}
-                    className="mono"
-                    style={{
-                      fontSize: 11,
-                      color:
-                        w.severity === "error"
-                          ? "#fca5a5"
-                          : w.severity === "warning"
-                            ? "#fde68a"
-                            : "#93c5fd",
-                    }}
+                    className={`mono ${
+                      w.severity === "error"
+                        ? "tone-err"
+                        : w.severity === "warning"
+                          ? "tone-warn"
+                          : "tone-info"
+                    }`}
+                    style={{ fontSize: 11 }}
                   >
                     {w.severity === "error"
                       ? t("newRun.compatErrorItem", {
@@ -362,7 +362,7 @@ export default function NewRun() {
           )}
 
           {needsSerial && (
-            <div className="card" style={{ background: "#3b1820", border: "1px solid #7f1d1d" }}>
+            <div className="card" style={{ background: "var(--danger-soft)", border: "1px solid var(--danger-border)" }}>
               <div style={{ marginBottom: 12, fontSize: 13 }}>
                 Destructive profile(s): {destructiveProfiles.map((p) => p.title).join(", ")}.
                 Enter the last 6 characters of each device serial:
@@ -389,7 +389,7 @@ export default function NewRun() {
           {error && <div className="badge badge-err" style={{ padding: 8 }}>{error}</div>}
 
           {skipped && (
-            <div className="card" style={{ border: "1px solid var(--warn, #b45309)" }}>
+            <div className="card" style={{ border: "1px solid var(--warn-border)" }}>
               <div style={{ fontSize: 13, marginBottom: 8 }}>
                 {t("newRun.skippedTitle", { created: skipped.created, skipped: skipped.items.length })}
               </div>

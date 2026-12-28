@@ -114,7 +114,7 @@ export default function System() {
       {q.isLoading ? (
         <div className="dim">{t("common.loading")}</div>
       ) : q.isError ? (
-        <div className="card" style={{ background: "#3b1820", border: "1px solid #7f1d1d" }}>
+        <div className="banner banner-err">
           {String((q.error as Error)?.message ?? q.error)}
         </div>
       ) : !q.data ? (
@@ -124,29 +124,29 @@ export default function System() {
           <div className="row">
             <div className="card stretch">
               <h3>{t("system.total")}</h3>
-              <div className="mono" style={{ fontSize: 20 }}>{q.data.summary.total}</div>
+              <div className="mono" style={{ fontSize: 20, fontWeight: 600 }}>{q.data.summary.total}</div>
             </div>
             <div className="card stretch">
               <h3>{t("system.pass")}</h3>
-              <div className="mono" style={{ fontSize: 20, color: "#a7f3d0" }}>
+              <div className="mono tone-ok" style={{ fontSize: 20, fontWeight: 600 }}>
                 {q.data.summary.pass}
               </div>
             </div>
             <div className="card stretch">
               <h3>{t("system.warn")}</h3>
-              <div className="mono" style={{ fontSize: 20, color: "#fde68a" }}>
+              <div className="mono tone-warn" style={{ fontSize: 20, fontWeight: 600 }}>
                 {q.data.summary.warn}
               </div>
             </div>
             <div className="card stretch">
               <h3>{t("system.fail")}</h3>
-              <div className="mono" style={{ fontSize: 20, color: "#f87171" }}>
+              <div className="mono tone-err" style={{ fontSize: 20, fontWeight: 600 }}>
                 {q.data.summary.fail}
               </div>
             </div>
             <div className="card stretch">
               <h3>{t("system.info")}</h3>
-              <div className="mono" style={{ fontSize: 20, color: "#d4d4d8" }}>
+              <div className="mono muted" style={{ fontSize: 20, fontWeight: 600 }}>
                 {q.data.summary.info}
               </div>
             </div>
@@ -155,11 +155,11 @@ export default function System() {
           {isAdmin && (
             <div
               className="card"
-              style={{ borderColor: "#78350f", background: "rgba(66, 32, 6, 0.35)" }}
+              style={{ borderColor: "var(--warn-border)", background: "var(--warn-soft)" }}
             >
               <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-                <h3 style={{ margin: 0, color: "#fde68a" }}>
-                  ⚙ {t("tune.title")}
+                <h3 style={{ margin: 0, color: "var(--warn)" }}>
+                  {t("tune.title")}
                 </h3>
                 <div className="row" style={{ gap: 8 }}>
                   <button
@@ -186,6 +186,7 @@ export default function System() {
                 {t("tune.help")}
               </div>
               {preview.data && preview.data.preview.length > 0 && (
+                <div className="table-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -214,6 +215,7 @@ export default function System() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
               {(applyErrorMessage || revertErrorMessage) && (
                 <div
@@ -245,6 +247,7 @@ export default function System() {
                       </span>
                     )}
                   </div>
+                  <div className="table-scroll">
                   <table>
                     <thead>
                       <tr>
@@ -276,6 +279,7 @@ export default function System() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                   {lastReceipt.revert_error && (
                     <div className="badge badge-err" style={{ marginTop: 8 }}>
                       {t("tune.revertError")}: {lastReceipt.revert_error}
@@ -292,6 +296,7 @@ export default function System() {
             Object.entries(grouped).map(([cat, checks]) => (
               <div className="card" key={cat}>
                 <h3 style={{ textTransform: "uppercase", letterSpacing: "0.5px" }}>{cat}</h3>
+                <div className="table-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -322,6 +327,7 @@ export default function System() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             ))
           )}

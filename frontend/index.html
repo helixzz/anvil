@@ -4,8 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
-    <title>Anvil — NVMe Validator & IOps Lab</title>
+    <meta name="theme-color" content="#0c0e12" />
+    <title>Anvil — NVMe Validator &amp; IOps Lab</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem("anvil-theme-pref");
+          if (pref !== "dark" && pref !== "light" && pref !== "auto") {
+            pref = "auto";
+          }
+          var mode = pref === "auto"
+            ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+            : pref;
+          document.documentElement.setAttribute("data-theme", mode);
+          document.documentElement.style.colorScheme = mode;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", mode === "light" ? "#f1f3f6" : "#0c0e12");
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

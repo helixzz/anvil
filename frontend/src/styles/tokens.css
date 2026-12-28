@@ -1,0 +1,168 @@
+/* =====================================================================
+ * Anvil Design Tokens — Foundry Lab VI (Option A)
+ * Neutral graphite surfaces + tempered amber accent + dual theme parity.
+ * Default theme follows browser prefers-color-scheme; supports manual override.
+ * ===================================================================== */
+
+:root {
+  color-scheme: dark light;
+
+  /* Typography — self-hosted IBM Plex Sans / Mono + Noto Sans SC */
+  --font-sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Menlo", "Monaco",
+    "Cascadia Mono", monospace;
+  /* Legacy alias for existing CSS references */
+  --mono: var(--font-mono);
+
+  /* Radii — crisp industrial geometry */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-pill: 999px;
+
+  /* Layout metrics */
+  --sidebar-width: 236px;
+  --sidebar-collapsed-width: 64px;
+  --topbar-height: 52px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 120ms;
+  --dur-med: 180ms;
+
+  /* Default: Dark (Foundry Lab) */
+  --bg: #0c0e12;
+  --bg-rail: #101318;
+  --bg-elev: #151920;
+  --bg-elev-2: #1c212b;
+  --bg-inset: #090b0f;
+
+  --border: #252b36;
+  --border-strong: #363f4e;
+
+  --fg: #eaedf3;
+  --fg-2: #b4bccb;
+  --fg-dim: #7e889b;
+
+  --accent: #e6962c;
+  --accent-strong: #f2a741;
+  --accent-fg: #140d02;
+  --accent-soft: rgba(230, 150, 44, 0.13);
+  --accent-border: rgba(230, 150, 44, 0.38);
+  --focus-ring: #f2a741;
+
+  --success: #38c693;
+  --success-soft: rgba(56, 198, 147, 0.12);
+  --success-border: rgba(56, 198, 147, 0.32);
+
+  --warn: #e5b83b;
+  --warn-soft: rgba(229, 184, 59, 0.12);
+  --warn-border: rgba(229, 184, 59, 0.36);
+
+  --danger: #e85c5c;
+  --danger-soft: rgba(232, 92, 92, 0.12);
+  --danger-border: rgba(232, 92, 92, 0.36);
+
+  --info: #5395ea;
+  --info-soft: rgba(83, 149, 234, 0.13);
+  --info-border: rgba(83, 149, 234, 0.35);
+
+  --muted-soft: rgba(148, 163, 184, 0.12);
+  --muted-border: rgba(148, 163, 184, 0.28);
+
+  /* Data / ECharts tokens */
+  --chart-read: #38c6b9;
+  --chart-write: #e6962c;
+  --chart-ok: #38c693;
+  --chart-warn: #e5b83b;
+  --chart-err: #e85c5c;
+  --chart-purple: #9b8cff;
+  --chart-cyan: #2ec4d6;
+  --chart-blue: #5395ea;
+  --chart-grid: #1e242e;
+  --chart-axis: #303746;
+  --chart-tooltip-bg: #151920;
+  --chart-tooltip-border: #363f4e;
+  --chart-text: #eaedf3;
+  --chart-text-dim: #7e889b;
+
+  /* Elevation */
+  --shadow-card: none;
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0));
+  --canvas-glow: radial-gradient(960px 440px at 88% -8%, rgba(230, 150, 44, 0.055), transparent 62%);
+}
+
+/* Light theme — Engineering Paper */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f1f3f6;
+  --bg-rail: #f8f9fb;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #e9edf2;
+  --bg-inset: #eef1f5;
+
+  --border: #d8dee7;
+  --border-strong: #bfc7d4;
+
+  --fg: #141820;
+  --fg-2: #3c4555;
+  --fg-dim: #5a6475;
+
+  --accent: #a85605;
+  --accent-strong: #8c4604;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(168, 86, 5, 0.09);
+  --accent-border: rgba(168, 86, 5, 0.32);
+  --focus-ring: #a85605;
+
+  --success: #0f7a55;
+  --success-soft: rgba(15, 122, 85, 0.08);
+  --success-border: rgba(15, 122, 85, 0.25);
+
+  --warn: #946200;
+  --warn-soft: rgba(194, 134, 0, 0.1);
+  --warn-border: rgba(194, 134, 0, 0.32);
+
+  --danger: #b83232;
+  --danger-soft: rgba(184, 50, 50, 0.08);
+  --danger-border: rgba(184, 50, 50, 0.26);
+
+  --info: #1d5fb8;
+  --info-soft: rgba(29, 95, 184, 0.08);
+  --info-border: rgba(29, 95, 184, 0.25);
+
+  --muted-soft: rgba(100, 116, 139, 0.1);
+  --muted-border: rgba(100, 116, 139, 0.25);
+
+  --chart-read: #0d857b;
+  --chart-write: #c96f0e;
+  --chart-ok: #15805b;
+  --chart-warn: #c48d0d;
+  --chart-err: #c93b3b;
+  --chart-purple: #6b5bd2;
+  --chart-cyan: #0b8799;
+  --chart-blue: #1d5fb8;
+  --chart-grid: #e3e8f0;
+  --chart-axis: #c5cedb;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #bfc7d4;
+  --chart-text: #141820;
+  --chart-text-dim: #5a6475;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-pop: 0 12px 32px rgba(16, 24, 40, 0.12);
+  --card-sheen: none;
+  --canvas-glow: radial-gradient(960px 440px at 88% -8%, rgba(190, 102, 8, 0.045), transparent 62%);
+}

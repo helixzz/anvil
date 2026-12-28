@@ -4,9 +4,11 @@ import { useTranslation } from "react-i18next";
 import ReactECharts from "echarts-for-react";
 import { api } from "@/api";
 import { humanIops } from "@/lib/format";
+import { chartTooltipStyle, useChartPalette } from "@/lib/chartTheme";
 
 export function SniaAnalysisCard({ runId }: { runId: string }) {
   const { t } = useTranslation();
+  const palette = useChartPalette();
   const q = useQuery({
     queryKey: ["snia-analysis", runId],
     queryFn: () => api.getSniaAnalysis(runId),
@@ -28,14 +30,14 @@ export function SniaAnalysisCard({ runId }: { runId: string }) {
           name: `${t("runs.sniaRangeBand")} (±20%)`,
           type: "line",
           data: xs.map(() => upper),
-          lineStyle: { color: "#4ade80", type: "dashed", width: 1 },
+          lineStyle: { color: palette.ok, type: "dashed", width: 1 },
           symbol: "none",
         },
         {
           name: `${t("runs.sniaRangeBand")} (-)`,
           type: "line",
           data: xs.map(() => lower),
-          lineStyle: { color: "#4ade80", type: "dashed", width: 1 },
+          lineStyle: { color: palette.ok, type: "dashed", width: 1 },
           symbol: "none",
           legendHoverLink: false,
           tooltip: { show: false },
@@ -45,35 +47,33 @@ export function SniaAnalysisCard({ runId }: { runId: string }) {
     }
     return {
       animation: false,
-      textStyle: { fontFamily: "inherit" },
+      textStyle: { fontFamily: palette.fontSans },
       grid: { top: 50, right: 30, bottom: 50, left: 90 },
       title: {
         text: t("runs.sniaIopsPerRound"),
         left: 8,
         top: 4,
-        textStyle: { color: "#e2e8f0", fontSize: 13, fontWeight: 500 },
+        textStyle: { color: palette.text, fontSize: 13, fontWeight: 600 },
       },
       tooltip: {
         trigger: "axis",
-        backgroundColor: "#111a2e",
-        borderColor: "#233256",
-        textStyle: { color: "#e2e8f0" },
+        ...chartTooltipStyle(palette),
         valueFormatter: (v: number) => humanIops(v),
       },
-      legend: { textStyle: { color: "#94a3b8" }, top: 24 },
+      legend: { textStyle: { color: palette.textDim }, top: 24 },
       xAxis: {
         type: "category",
         data: xs.map((x) => `R${x}`),
-        axisLine: { lineStyle: { color: "#233256" } },
-        axisLabel: { color: "#94a3b8" },
+        axisLine: { lineStyle: { color: palette.axis } },
+        axisLabel: { color: palette.textDim, fontFamily: palette.fontMono },
       },
       yAxis: {
         type: "value",
         name: "4K 100%w IOPS",
-        nameTextStyle: { color: "#94a3b8" },
-        axisLine: { lineStyle: { color: "#233256" } },
-        axisLabel: { color: "#94a3b8", formatter: humanIops },
-        splitLine: { lineStyle: { color: "#1a2440" } },
+        nameTextStyle: { color: palette.textDim },
+        axisLine: { lineStyle: { color: palette.axis } },
+        axisLabel: { color: palette.textDim, fontFamily: palette.fontMono, formatter: humanIops },
+        splitLine: { lineStyle: { color: palette.grid } },
       },
       series: [
         {
@@ -81,14 +81,14 @@ export function SniaAnalysisCard({ runId }: { runId: string }) {
           type: "line",
           data: ys,
           symbol: "circle",
-          symbolSize: 10,
-          lineStyle: { color: "#f4a340", width: 2 },
-          itemStyle: { color: "#f4a340" },
+          symbolSize: 8,
+          lineStyle: { color: palette.write, width: 2 },
+          itemStyle: { color: palette.write },
         },
         ...bandSeries,
       ],
     };
-  }, [q.data, t]);
+  }, [q.data, t, palette]);
 
   if (!q.data) return null;
   if (q.data.rounds.length === 0) return null;
